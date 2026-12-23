@@ -20,10 +20,12 @@ import { FileMutation } from "../file-mutation.js"
 import { FileWrite } from "../file-write.js"
 import { Flag } from "../flag.js"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { Global } from "@opencode/util/global"
 import { InstructionDiscovery } from "../instruction-discovery.js"
 import { Instructions } from "../instructions/index.js"
 import { AgentInstructions } from "../instructions/agent.js"
 import { InstructionBuiltIns } from "../instructions/builtins.js"
+import { ProjectNotes } from "../instructions/project-notes.js"
 import { Location } from "../location.js"
 import { MachineInstructions } from "../machine/instructions.js"
 import { Environments } from "../environments.js"
@@ -122,6 +124,8 @@ const layer = Layer.effect(
     const config = yield* Config.Service
     const environment = yield* Environment.Service
     const location = yield* Location.Service
+    const global = yield* Global.Service
+    const projectNotes = ProjectNotes.make(environment, global.config, location.project.directory)
     const sessionCwd = yield* SessionCwd.make
     const cwdInstructions = yield* SessionCwdInstructions.Service
     const machineInstructions = yield* MachineInstructions.Service
@@ -274,6 +278,7 @@ const layer = Layer.effect(
           loaded.skills,
           loaded.machines,
           loaded.discovery,
+          projectNotes,
           loaded.builtins,
           loaded.cwd,
           loaded.entries,
@@ -360,6 +365,7 @@ export const node = makeLocationNode({
     FileMutation.node,
     FileWrite.node,
     Flag.node,
+    Global.node,
     InstructionBuiltIns.node,
     InstructionDiscovery.node,
     InstructionEntry.node,

@@ -1,3 +1,4 @@
+import { Clock } from "effect"
 import { describe, expect, test } from "bun:test"
 import {
   AIError,
@@ -98,6 +99,10 @@ import {
   Tracer,
 } from "effect"
 import { TestClock } from "effect/testing"
+import { Global } from "@opencode/util/global"
+import { FSUtil } from "@opencode/util/fs-util"
+import path from "path"
+import { tempGlobalLayer } from "./fixture/global"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
@@ -550,6 +555,9 @@ const layer = Layer.unwrap(
     return AppNodeBuilder.build(
       LayerNode.group([
         Database.node,
+        Global.node,
+        FSUtil.node,
+        Location.node,
         Bus.node,
         Form.node,
         SessionProjector.node,
@@ -577,6 +585,7 @@ const layer = Layer.unwrap(
       ]),
       [
         TestDatabase.replacement,
+        Global.node.replace(tempGlobalLayer),
         ...replacements,
         Bus.node.replace(Bus.configured({ persist: true })),
         LocationServiceMap.node.replace(promptLocationNode),
@@ -1634,6 +1643,28 @@ describe("SessionRunnerLLM", () => {
       { role: "user", content: [{ type: "text", text: "Second" }] },
     ])
     expect(yield* s.messages).toHaveLength(2)
+  })
+
+  scenario("withdraws an expired shared project note in the next model request", function* (s) {
+    const global = yield* Global.Service
+    const location = yield* Location.Service
+    const fs = yield* FSUtil.Service
+    const file = path.join(global.config, "project-notes.json")
+    const now = yield* Clock.currentTimeMillis
+    const expiresAt = now + 1000
+    yield* fs.writeJson(file, [
+      { directory: location.project.directory, title: "Runtime", text: "Use Bun 1.4", shared: true, expiresAt },
+      { directory: location.project.directory, title: "Private", text: "Private note body", shared: false },
+    ])
+    yield* s.runPrompt("First")
+    expect(s.requests[0]?.system.map((part) => part.text).join("\n")).toContain("Use Bun 1.4")
+    expect(JSON.stringify(s.requests[0])).not.toContain("Private note body")
+
+    yield* TestClock.adjust("1 second")
+    yield* s.runPrompt("Second")
+    expect(s.requests[1]?.system).toEqual(s.requests[0]?.system)
+    expect(JSON.stringify(s.requests[1]?.messages)).toContain("The previously shared project notes no longer apply.")
+    expect(JSON.stringify(s.requests[1])).not.toContain("Private note body")
   })
 
   scenario("marks the initial instruction sync as baseline metadata", function* (s) {

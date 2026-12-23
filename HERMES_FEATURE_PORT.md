@@ -7,29 +7,29 @@ Target: OpenCode dev `e6a12c267125`.
 
 ## Desktop roadmap
 
-| #   | Hermes feature                | OpenCode entry point and port status                                                                                                                           |
-| --- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01  | Route preview                 | Core agent and model resolver already choose models. Preview of the resolved route and temporary overrides remain open.                                        |
-| 02  | Scope and change preview      | Core location, workspace and file-diff tools expose the inputs. A consolidated pre-run preview remains open.                                                   |
-| 03  | Activity and wait reasons     | Session events and the TUI session route carry activity. Audit explicit wait reasons across queue, approval and retry before adding UI.                        |
-| 04  | Failed-step recovery          | Session execution restart exists. Exact-step recovery and duplicate-side-effect handling remain open.                                                          |
-| 05  | Account and allowance clarity | Core identity, credentials and usage limits are the owners. Account health and allowance attribution still need behavioral parity checks.                      |
-| 06  | Budget and cost               | Session stats already record tokens and cost. Pre-dispatch budget enforcement remains open, including auxiliary and child work.                                |
-| 07  | Delegation tree               | Core subagent and job mechanisms exist. Parent-child discovery and parallel work display need verification across clients.                                     |
-| 08  | Results and verification      | CLI tool statistics now display succeeded, failed and unfinished counts separately, with p50 retained. Per-run evidence and verification receipts remain open. |
-| 09  | Context pressure              | Core context usage and compaction exist. Verify the warnings and recovery evidence in each client.                                                             |
-| 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Expiring, user-managed project notes remain open.                  |
-| 11  | Recall provenance             | Core instruction injection already records file paths. Recalled note provenance and the retrieval reason remain open.                                          |
-| 12  | Tool readiness                | Core tool registry and MCP modules are the owners. A consolidated readiness and cleanup view remains open.                                                     |
-| 13  | Permission grants             | Core permissions own approval. Expiry and receipt-backed external side effects remain open.                                                                    |
-| 14  | Market review                 | OpenCode plugin catalog and lifecycle own installation. Staged upgrade review, translation and rollback need separate parity checks.                           |
-| 15  | Routine reliability           | OpenCode has core automation and jobs. Exposure of missed runs and manual recovery remains open.                                                               |
-| 16  | Branch comparison and resume  | Session forking, worktrees and snapshots exist. Comparison and safe resume across branches remain open.                                                        |
-| 17  | Reviewed workflows            | Custom commands and automation are extension points. Persisted approved steps and invalidation on draft changes remain open.                                   |
-| 18  | Diagnostics                   | Core event logging and CLI server connection diagnostics are entry points. Redacted support exports need explicit coverage.                                    |
-| 19  | Code navigation               | Native search and reference tools cover discovery. A dependency map remains open.                                                                              |
-| 20  | Performance trends            | Session stats expose cost, tool timing and activity. Overlap-aware wall time and historical bottleneck trends remain open.                                     |
-| 21  | Sources and evidence          | References, artifacts and web search exist. Offline citations and reusable evidence browsing remain open.                                                      |
+| #   | Hermes feature                | OpenCode entry point and port status                                                                                                                                                                                         |
+| --- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | Route preview                 | Core agent and model resolver already choose models. Preview of the resolved route and temporary overrides remain open.                                                                                                      |
+| 02  | Scope and change preview      | Core location, workspace and file-diff tools expose the inputs. A consolidated pre-run preview remains open.                                                                                                                 |
+| 03  | Activity and wait reasons     | Session events and the TUI session route carry activity. Audit explicit wait reasons across queue, approval and retry before adding UI.                                                                                      |
+| 04  | Failed-step recovery          | Session execution restart exists. Exact-step recovery and duplicate-side-effect handling remain open.                                                                                                                        |
+| 05  | Account and allowance clarity | Core identity, credentials and usage limits are the owners. Account health and allowance attribution still need behavioral parity checks.                                                                                    |
+| 06  | Budget and cost               | Session stats already record tokens and cost. Pre-dispatch budget enforcement remains open, including auxiliary and child work.                                                                                              |
+| 07  | Delegation tree               | Core subagent and job mechanisms exist. Parent-child discovery and parallel work display need verification across clients.                                                                                                   |
+| 08  | Results and verification      | CLI tool statistics now display succeeded, failed and unfinished counts separately, with p50 retained. Per-run evidence and verification receipts remain open.                                                               |
+| 09  | Context pressure              | Core context usage and compaction exist. Verify the warnings and recovery evidence in each client.                                                                                                                           |
+| 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. Interactive inventory and editing remain open. |
+| 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Interactive recall inspection remains open.                                                                      |
+| 12  | Tool readiness                | Core tool registry and MCP modules are the owners. A consolidated readiness and cleanup view remains open.                                                                                                                   |
+| 13  | Permission grants             | Core permissions own approval. Expiry and receipt-backed external side effects remain open.                                                                                                                                  |
+| 14  | Market review                 | OpenCode plugin catalog and lifecycle own installation. Staged upgrade review, translation and rollback need separate parity checks.                                                                                         |
+| 15  | Routine reliability           | OpenCode has core automation and jobs. Exposure of missed runs and manual recovery remains open.                                                                                                                             |
+| 16  | Branch comparison and resume  | Session forking, worktrees and snapshots exist. Comparison and safe resume across branches remain open.                                                                                                                      |
+| 17  | Reviewed workflows            | Custom commands and automation are extension points. Persisted approved steps and invalidation on draft changes remain open.                                                                                                 |
+| 18  | Diagnostics                   | Core event logging and CLI server connection diagnostics are entry points. Redacted support exports need explicit coverage.                                                                                                  |
+| 19  | Code navigation               | Native search and reference tools cover discovery. A dependency map remains open.                                                                                                                                            |
+| 20  | Performance trends            | Session stats expose cost, tool timing and activity. Overlap-aware wall time and historical bottleneck trends remain open.                                                                                                   |
+| 21  | Sources and evidence          | References, artifacts and web search exist. Offline citations and reusable evidence browsing remain open.                                                                                                                    |
 
 ## Other fork changes
 
@@ -45,3 +45,26 @@ The CLI change adapts the Hermes outcome grouping in `102bb6e7cb8` to
 `opencode stats --tools` and `--full`. The detail display reports actual counts
 instead of an error percentage that omits unfinished calls. Structured output
 continues to use the existing server data schema.
+
+## Project notes
+
+Create `project-notes.json` in the OpenCode user configuration directory. Use the
+absolute path of the worktree root and set `shared` to `true` for notes you want
+included in that worktree's model requests.
+
+```json
+[
+  {
+    "directory": "E:/opencode",
+    "title": "Runtime",
+    "text": "Use the Bun version pinned in package.json.",
+    "shared": true
+  }
+]
+```
+
+Set `expiresAt` to a Unix timestamp in milliseconds to give a note a deadline.
+Changing `shared` to `false` withdraws it while keeping the local copy. When a note
+expires or is withdrawn, OpenCode updates the model context on the next request.
+The original conversation prefix remains available in the session history.
+Malformed files and files over 32 KiB contribute no notes.
