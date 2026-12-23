@@ -241,36 +241,49 @@ function renderTools(stats: SessionStatsInfo, limit: number, width: number) {
   if (stats.tools.usage.length === 0) return ["TOOL RELIABILITY", "  no tool calls"]
   const tools = stats.tools.usage.slice(0, limit)
   const more = stats.tools.usage.length - tools.length
-  if (width < 68)
-    return [
-      "TOOL RELIABILITY",
-      ...tools.flatMap((tool) => {
-        const terminal = tool.succeeded + tool.failed
-        return [
-          truncate(tool.name, width),
-          `  ${formatNumber(tool.calls)} calls · ${terminal === 0 ? "-" : formatPercent((tool.failed / terminal) * 100)} error · ${tool.durationP50 === undefined ? "-" : formatDuration(tool.durationP50)} p50`,
-        ]
-      }),
-      "",
-      `${formatNumber(stats.tools.totals.succeeded + stats.tools.totals.failed)} finished calls · ${formatNumber(stats.tools.totals.unfinished)} unfinished`,
-      ...(more > 0 ? [`+${more.toLocaleString("en-US")} more tool${more === 1 ? "" : "s"}`] : []),
-    ]
+  const { succeeded, failed, unfinished } = stats.tools.totals
+  const outcomes = [
+    `Succeeded: ${formatNumber(succeeded)}`,
+    `Failed: ${formatNumber(failed)}`,
+    `Unfinished: ${formatNumber(unfinished)}`,
+  ]
   return [
     "TOOL RELIABILITY",
-    tableHeader("tool", "calls", "error", "p50"),
-    ...tools.map((tool) => {
-      const terminal = tool.succeeded + tool.failed
-      return tableRow(
-        tool.name,
-        formatNumber(tool.calls),
-        terminal === 0 ? "-" : formatPercent((tool.failed / terminal) * 100),
-        tool.durationP50 === undefined ? "-" : formatDuration(tool.durationP50),
-      )
-    }),
+    ...(width < 70
+      ? tools.flatMap((tool) => {
+          const counts = [
+            `${formatNumber(tool.succeeded)} ok`,
+            `${formatNumber(tool.failed)} failed`,
+            `${formatNumber(tool.unfinished)} unfinished`,
+          ]
+          const line = counts.join(" · ")
+          return [
+            truncate(tool.name, width),
+            ...(line.length + 2 <= width ? [`  ${line}`] : counts.map((count) => `  ${count}`)),
+            ...(tool.durationP50 === undefined ? [] : [`  p50 ${formatDuration(tool.durationP50)}`]),
+          ]
+        })
+      : [
+          toolRow("tool", "calls", "ok", "failed", "unfinished", "p50"),
+          ...tools.map((tool) =>
+            toolRow(
+              tool.name,
+              formatNumber(tool.calls),
+              formatNumber(tool.succeeded),
+              formatNumber(tool.failed),
+              formatNumber(tool.unfinished),
+              tool.durationP50 === undefined ? "-" : formatDuration(tool.durationP50),
+            ),
+          ),
+        ]),
     "",
-    `${formatNumber(stats.tools.totals.succeeded + stats.tools.totals.failed)} finished calls · ${formatNumber(stats.tools.totals.unfinished)} unfinished`,
+    ...(outcomes.join(" · ").length <= width ? [outcomes.join(" · ")] : outcomes),
     ...(more > 0 ? [`+${more.toLocaleString("en-US")} more tool${more === 1 ? "" : "s"}`] : []),
   ]
+}
+
+function toolRow(name: string, calls: string, ok: string, failed: string, unfinished: string, p50: string) {
+  return `${truncate(name, 25).padEnd(25)}${calls.padStart(8)}${ok.padStart(8)}${failed.padStart(8)}${unfinished.padStart(12)}${p50.padStart(9)}`
 }
 
 function row(label: string, value: string) {
