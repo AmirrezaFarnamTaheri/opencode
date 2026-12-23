@@ -1,26 +1,19 @@
 export * as ProjectNotes from "./project-notes.js"
 
 import path from "path"
+import { Notes, filename, maxBytes } from "@opencode/schema/project-notes"
 import { Clock, Effect, Option, Schema } from "effect"
 import { sameDirectory } from "@opencode/util/path"
 import type { Environment } from "../environment/index.js"
 import { Instructions } from "./index.js"
 
-const Note = Schema.Struct({
-  directory: Schema.String,
-  title: Schema.NonEmptyString,
-  text: Schema.NonEmptyString,
-  shared: Schema.Boolean,
-  expiresAt: Schema.optional(Schema.Int),
-})
 const SharedNote = Schema.Struct({ title: Schema.String, text: Schema.String })
-const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Note)))
-const limit = 32 * 1024
+const decode = Schema.decodeUnknownOption(Notes)
 const decoder = new TextDecoder()
 
 export function make(environment: Environment.Interface, config: string, directory: string): Instructions.List {
   if (!environment.local) return Instructions.empty
-  const file = path.join(config, "project-notes.json")
+  const file = path.join(config, filename)
   const render = (notes: ReadonlyArray<typeof SharedNote.Type>) =>
     [
       `User-shared project notes from ${file} for ${directory}:`,
@@ -30,10 +23,10 @@ export function make(environment: Environment.Interface, config: string, directo
     key: Instructions.Key.make("core/project-notes"),
     codec: Schema.toCodecJson(Schema.Array(SharedNote)),
     read: Effect.gen(function* () {
-      const result = yield* environment.files.read(file, { offset: 0, length: limit + 1 }).pipe(Effect.option)
+      const result = yield* environment.files.read(file, { offset: 0, length: maxBytes + 1 }).pipe(Effect.option)
       if (Option.isNone(result)) return Instructions.removed
       const { info, bytes } = result.value
-      if (info.size > limit || bytes.byteLength > limit) return Instructions.removed
+      if (info.size > maxBytes || bytes.byteLength > maxBytes) return Instructions.removed
       const notes = decode(decoder.decode(bytes))
       if (Option.isNone(notes)) return Instructions.removed
       const now = yield* Clock.currentTimeMillis

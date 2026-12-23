@@ -350,6 +350,21 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "List all available models",
       globalFlags: ServerFlags,
     }),
+    Spec.make("project-notes", {
+      description: "List, edit, share or withdraw local project notes",
+      params: {
+        directory: Flag.String("directory").pipe(Flag.withDescription("Worktree root directory"), Flag.optional),
+        title: Flag.String("title").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
+        text: Flag.String("text").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
+        share: Flag.Boolean("share").pipe(Flag.withDefault(false)),
+        unshare: Flag.Boolean("unshare").pipe(Flag.withDefault(false)),
+        forget: Flag.Boolean("forget").pipe(Flag.withDefault(false)),
+        days: Flag.Int("days").pipe(
+          Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 }))),
+          Flag.optional,
+        ),
+      },
+    }),
     Spec.make("stats", {
       description: "Show shareable usage statistics",
       globalFlags: ServerFlags,
