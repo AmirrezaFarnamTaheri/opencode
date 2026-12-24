@@ -1,5 +1,6 @@
 export * as McpClient from "./client.js"
 
+import { isDeepStrictEqual } from "node:util"
 import { pathToFileURL } from "node:url"
 import {
   type AuthProvider,
@@ -330,6 +331,7 @@ export interface Connection {
       readonly name: string
       readonly args?: Record<string, unknown>
       readonly sessionID?: Session.ID
+      readonly expectedTool?: Tool
     } & PerRequest,
   ) => Effect.Effect<CallToolResult, Error>
   /** MCP Events, when the connection declared them and negotiated 2026-07-28 with a server that offers them. Experimental; see `Events`. */
@@ -882,9 +884,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
                 name: input.name,
                 arguments: input.arguments,
                 cursor,
-                ...(initial && typeof input.cursor === "string"
-                  ? { maxAgeMs: input.maxAgeMs ?? REPLAY_LIMIT_MS }
-                  : {}),
+                ...(initial && typeof input.cursor === "string" ? { maxAgeMs: input.maxAgeMs ?? REPLAY_LIMIT_MS } : {}),
               }
               const request = Effect.tryPromise({
                 try: (signal) =>
@@ -947,8 +947,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
               initial = false
               cursor = result.cursor
               yield* Effect.forEach(messages, (message) => Queue.offer(queue, message), { discard: true })
-              if (!result.hasMore || !progress)
-                yield* Effect.sleep(Math.max(POLL_INTERVAL_FLOOR_MS, result.nextPollMs))
+              if (!result.hasMore || !progress) yield* Effect.sleep(Math.max(POLL_INTERVAL_FLOOR_MS, result.nextPollMs))
             }
           }).pipe(
             Effect.tapError((error) =>
@@ -1121,8 +1120,11 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
         ),
       callTool: (input) => {
         const call = Effect.tryPromise({
-          try: (signal) =>
-            client.callTool(
+          try: (signal) => {
+            const definition = listed.get(input.name)
+            if (input.expectedTool && !isDeepStrictEqual(input.expectedTool, definition))
+              throw new Error("Pooled connector tool changed before dispatch")
+            return client.callTool(
               {
                 name: input.name,
                 arguments: input.args ?? {},
@@ -1140,18 +1142,23 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
                 // SDK's output check: servers return results that miss or break their own schema (Zoom
                 // answers a 204 with nothing), and failing the call would report a completed action as failed.
                 toolDefinition: {
-                  ...(listed.get(input.name) ?? { name: input.name, inputSchema: { type: "object" } }),
+                  ...(definition ?? { name: input.name, inputSchema: { type: "object" } }),
                   outputSchema: undefined,
                 } as CallToolRequestOptions["toolDefinition"],
               },
-            ),
+            )
+          },
           catch: (error) => error,
         })
         // A modern server rejects headers mirrored from a stale definition before running the tool,
         // so relist and retry once with the fresh definition.
         return call.pipe(
           Effect.catchIf(
-            (error) => connection.modern && error instanceof ProtocolError && error.code === HEADER_MISMATCH,
+            (error) =>
+              !input.expectedTool &&
+              connection.modern &&
+              error instanceof ProtocolError &&
+              error.code === HEADER_MISMATCH,
             () => connection.tools().pipe(Effect.andThen(call)),
           ),
           Effect.mapError(failure),

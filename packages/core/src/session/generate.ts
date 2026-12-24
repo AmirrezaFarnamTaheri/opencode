@@ -119,16 +119,14 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
       providerID: model.ref.providerID,
       modelID: model.ref.id,
     })
-    return yield* Budget.withReservation(
+    const response = yield* Budget.withReservation(
       database.db,
       session.id,
-      Effect.gen(function* () {
-        const response = yield* llm.generate(prepared.request, prepared.options).pipe(ModelRetry.retry)
-        const usage = SessionUsage.record(response.usage, model.cost)
-        yield* bus.publish(SessionEvent.UsageRecorded, { sessionID: session.id, source: "generate", ...usage })
-        return { text: Message.text(response.message), ...usage }
-      }),
+      llm.generate(prepared.request, prepared.options),
       Effect.fail(new AIError({ reason: new AIError.InvalidRequest({ message: Budget.failure.message }) })),
-    )
+    ).pipe(ModelRetry.retry)
+    const usage = SessionUsage.record(response.usage, model.cost)
+    yield* bus.publish(SessionEvent.UsageRecorded, { sessionID: session.id, source: "generate", ...usage })
+    return { text: Message.text(response.message), ...usage }
   }).pipe(instances.provide(input.session))
 })

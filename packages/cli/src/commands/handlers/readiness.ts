@@ -1,6 +1,7 @@
 import { OpenCode } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
 import { Effect, Option } from "effect"
+import { resolve } from "node:path"
 import { EOL } from "node:os"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
@@ -13,7 +14,7 @@ export default Runtime.handler(Commands.commands.readiness, (input) =>
     const client = OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) })
     const result = yield* Effect.tryPromise({
       try: async (signal) => {
-        const location = { directory: Option.getOrElse(input.directory, () => process.cwd()) }
+        const location = { directory: resolve(Option.getOrElse(input.directory, () => process.cwd())) }
         const automation = client.experimental.automation
         const rows = (await automation.list(location, { signal })).filter((row) => row.directory === location.directory)
         const id = Option.getOrUndefined(input.runRoutine)

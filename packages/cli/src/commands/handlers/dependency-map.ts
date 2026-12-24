@@ -46,6 +46,7 @@ async function graph(entry: string) {
     function visit(node: ts.Node) {
       if (
         (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+        !(ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) &&
         node.moduleSpecifier &&
         ts.isStringLiteral(node.moduleSpecifier)
       )

@@ -95,7 +95,18 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
         if (!sameDirectory(session.location.directory, directory))
           fail("Recovery requires the original session in the reviewed directory")
         checkDirectory(input, session.location.directory)
-        const fork = await client.session.fork({ sessionID }, { signal })
+        const fork = await client.session.fork({ sessionID }, { signal }).catch((error: unknown) => {
+          if (!(error instanceof Error) || !("kind" in error) || error.kind !== "empty_session") throw error
+          return client.session.create(
+            {
+              model: session.model,
+              agent: session.agent,
+              location: { directory: session.location.directory },
+            },
+            { signal },
+          )
+        })
+        if (input.archived) await client.session.update({ sessionID: fork.id, archived: true }, { signal })
         return execute({ ...input, session: fork.id }, { directory, message, files: [] }, endpoint, signal)
       }
       return execute({ ...input, session }, { directory, message, files: [] }, input.server.endpoint, signal)

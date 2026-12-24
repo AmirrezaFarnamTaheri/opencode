@@ -82,13 +82,15 @@ export function withReservation<A, E, R, B, F, S>(
           }),
         ),
         (result) =>
-          Effect.sync(() => {
-            if (result !== "reserved") return
-            const active = reservations.get(db)
-            const remaining = (active?.get(id) ?? 0) - amount
-            if (remaining > 0) active?.set(id, remaining)
-            else active?.delete(id)
-          }),
+          lock.withPermit(
+            Effect.sync(() => {
+              if (result !== "reserved") return
+              const active = reservations.get(db)
+              const remaining = (active?.get(id) ?? 0) - amount
+              if (remaining > 0) active?.set(id, remaining)
+              else active?.delete(id)
+            }),
+          ),
       )
       if (accepted === "denied") return yield* denied
       return yield* work

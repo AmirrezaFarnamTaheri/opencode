@@ -126,6 +126,7 @@ export interface Connection {
   readonly recovering: <A, E extends Error>(
     client: McpClient.Connection,
     run: (client: McpClient.Connection) => Effect.Effect<A, E>,
+    reconnect?: boolean,
   ) => Effect.Effect<A, E>
   readonly catalog: (client: McpClient.Connection) => Effect.Effect<Catalog, Error>
 }
@@ -231,6 +232,7 @@ export function make(input: Input): Connection {
   const recovering = <A, E extends Error>(
     client: McpClient.Connection,
     run: (client: McpClient.Connection) => Effect.Effect<A, E>,
+    reconnect = true,
   ) => {
     // A retry after reconnecting runs on the new client, so a refusal there must end that one.
     const attempt = (target: McpClient.Connection) =>
@@ -239,6 +241,7 @@ export function make(input: Input): Connection {
           error instanceof McpError.NeedsAuthError ? refused(target, error.message) : Effect.void,
         ),
       )
+    if (!reconnect) return attempt(client)
     return attempt(client).pipe(
       Effect.catchIf(
         (error) => error instanceof McpError.SessionExpiredError || error instanceof McpError.RequestInterruptedError,

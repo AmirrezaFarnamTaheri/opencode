@@ -231,13 +231,14 @@ export interface Interface extends State.Transformable<Editor> {
   readonly routeTool: (
     tool: Tool,
     ids: string[],
-  ) => Effect.Effect<{ server: ServerName; client: McpClient.Connection } | undefined>
+  ) => Effect.Effect<{ server: ServerName; client: McpClient.Connection; definition: McpClient.Tool } | undefined>
   readonly callTool: (input: {
     readonly server: ServerName | string
     readonly name: string
     readonly args?: Record<string, unknown>
     readonly sessionID?: Session.ID
     readonly pooledClient?: McpClient.Connection
+    readonly expectedTool?: McpClient.Tool
   }) => Effect.Effect<ToolResult, NotFoundError | ToolCallError>
   readonly instructions: () => Effect.Effect<ServerInstructions[]>
   readonly prompts: () => Effect.Effect<Prompt[]>
@@ -1457,15 +1458,20 @@ export const layer = (options?: Options) =>
               )
                 return
               const candidate = entry.connection.tools?.find((item) => item.name === tool.name)
-              return isDeepStrictEqual(candidate, definition)
-                ? { server: name, client: entry.connection.client }
+              return candidate && isDeepStrictEqual(candidate, definition)
+                ? { server: name, client: entry.connection.client, definition: candidate }
                 : undefined
             })
           }),
         callTool: Effect.fn("MCP.callTool")(function* (input) {
           const server = ServerName.make(input.server)
           const call = (connection: McpClient.Connection) =>
-            connection.callTool({ name: input.name, args: input.args, sessionID: input.sessionID })
+            connection.callTool({
+              name: input.name,
+              args: input.args,
+              sessionID: input.sessionID,
+              expectedTool: input.expectedTool,
+            })
           // A lost reply is final: the call had been sent and may have run, so it is not sent again.
           const failed = (owner: string) =>
             Effect.mapError((error: Error) =>
@@ -1483,13 +1489,14 @@ export const layer = (options?: Options) =>
           // An attached client owns the tools it lists, even when a configured server shares its name, and
           // owns its name outright when no configured server has it.
           if (input.pooledClient) {
-            if (attached.has(server) || entries.get(server)?.connection.client !== input.pooledClient)
+            const entry = entries.get(server)
+            if (attached.has(server) || !entry || entry.connection.client !== input.pooledClient)
               return yield* new ToolCallError({
                 server,
                 tool: input.name,
                 message: "Pooled connector changed before dispatch",
               })
-            return yield* call(input.pooledClient).pipe(failed("server"))
+            return yield* entry.connection.recovering(input.pooledClient, call, false).pipe(failed("server"))
           }
           const client = attached.get(server)?.at(-1)
           if (client && (client.tools.some((tool) => tool.name === input.name) || !entries.has(server)))

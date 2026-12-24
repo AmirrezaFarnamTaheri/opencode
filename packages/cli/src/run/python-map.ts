@@ -35,11 +35,14 @@ for file in files:
     for node in ast.walk(ast.parse(file.read_bytes())):
         if isinstance(node, ast.Import):
             for item in node.names:
-                add(file, item.name, 0, root, resolve(root.joinpath(*item.name.split("."))))
+                add(file, item.name, 0, root, resolve(first.parent.joinpath(*item.name.split("."))) or resolve(root.joinpath(*item.name.split("."))))
         elif isinstance(node, ast.ImportFrom):
             base = file.parent if node.level else root
             for _ in range(node.level - 1): base = base.parent
             module = base.joinpath(*(node.module or "").split("."))
+            if not node.level:
+                sibling = first.parent.joinpath(*(node.module or "").split("."))
+                if resolve(sibling): module = sibling
             parent = resolve(module) if node.module else None
             if parent: add(file, node.module, node.level, base, parent)
             for item in node.names:

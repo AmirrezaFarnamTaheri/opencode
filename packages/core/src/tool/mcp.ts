@@ -127,6 +127,7 @@ export const layer = Layer.effect(
                       .callTool({
                         server,
                         pooledClient: route?.client,
+                        expectedTool: route?.definition,
                         name: tool.name,
                         args: (input ?? {}) as Record<string, unknown>,
                         sessionID: context.sessionID,

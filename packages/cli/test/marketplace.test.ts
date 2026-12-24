@@ -30,7 +30,7 @@ test("installs a reviewed global connector without a session and rejects changed
   await write("https://example.com/mcp")
   const install = await run("--install", entry.id)
   expect(install.code, install.error).toBe(0)
-  const config = await Bun.file(path.join(temp.path, "xdg-config", "opencode", "opencode.json")).json()
+  const config = await Bun.file(path.join(temp.path, "config", "opencode.json")).json()
   expect(config.mcp.servers.fixture.url).toBe("https://example.com/mcp")
   file = path.join(temp.path, "config.yaml")
   await Bun.write(

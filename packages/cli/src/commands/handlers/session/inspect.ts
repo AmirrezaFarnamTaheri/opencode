@@ -79,14 +79,22 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
           } while (cursor)
         }
         const target = sessions[0]
-        const compact =
+        let compact =
           input.compactIfNeeded &&
           target.context?.atTrigger === true &&
           !target.budget?.blocked &&
           !active[root.id] &&
           !target.approvals &&
           !target.queued
-        if (compact) await client.session.compact({ sessionID: root.id }, { signal })
+        if (compact) {
+          const [current, permissions, inbox] = await Promise.all([
+            client.session.active({ signal }),
+            client.permission.list({ sessionID: root.id }, { signal }),
+            client.session.inbox.list({ sessionID: root.id }, { signal }),
+          ])
+          compact = !current[root.id] && !permissions.length && !inbox.length
+          if (compact) await client.session.compact({ sessionID: root.id }, { signal })
+        }
         return {
           compactionRequested: input.compactIfNeeded ? compact : undefined,
           running: sessions.filter((row) => row.running).length,

@@ -44,6 +44,7 @@ export async function resolveSessionTarget(input: {
 }): Promise<SessionTarget> {
   const selection = await selectSession(input)
   const selected = selection.session
+  if (input.fork && !selected) throw new Error("Session not found")
   const location =
     selection.location ??
     (await resolveLocation(
@@ -59,7 +60,6 @@ export async function resolveSessionTarget(input: {
     agent: input.agent ?? selected?.agent,
     signal: input.signal,
   })
-  if (input.fork && !selected) throw new Error("Session not found")
   const session =
     (selected && input.fork
       ? await input.client.session.fork({ sessionID: selected.id }, ...requestOptions(input.signal)).catch((error) => {
