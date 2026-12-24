@@ -530,12 +530,15 @@ describe("ModelResolver", () => {
         experimental: { identity: "acme" },
         ...fields,
       })
-    const integrations = (active: Integration.Interface["connection"]["active"] = unused) =>
+    const integrations = (
+      active: Integration.Interface["connection"]["active"] = unused,
+      resolve: Integration.Interface["connection"]["resolve"] = unused,
+    ) =>
       Layer.mock(Integration.Service, {
         revision: () => 0,
         connection: {
           active,
-          resolve: unused,
+          resolve,
           key: unused,
           external: unused,
           activate: unused,
@@ -641,6 +644,26 @@ describe("ModelResolver", () => {
           Effect.provide(
             resolverLayer({ provider: acmeProvider(), identities: identities(() => Effect.succeed("token")) }),
           ),
+        ),
+      ),
+    )
+
+    it.effect("refuses a connection removed between account selection and dispatch", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ModelResolver.Service
+        const failure = yield* Effect.flip(resolver.resolveModel(native[0]))
+        expect(failure).toBeInstanceOf(Integration.AuthorizationError)
+        expect(failure.message).toContain("no longer available")
+      }).pipe(
+        Effect.provide(
+          resolverLayer({
+            provider: acmeProvider({ experimental: {} }),
+            identities: identities(unused),
+            integrations: integrations(
+              () => Effect.succeed({ type: "credential", id: Credential.ID.create(), label: "Work", method: "key" }),
+              () => Effect.succeed(undefined),
+            ),
+          }),
         ),
       ),
     )

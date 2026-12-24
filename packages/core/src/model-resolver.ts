@@ -606,6 +606,10 @@ export const layer = Layer.effect(
           ? yield* integrations.connection.active(provider?.integrationID ?? Integration.ID.make(selected.providerID))
           : undefined
       const credential = connection ? yield* integrations.connection.resolve(connection) : undefined
+      if (connection && !credential)
+        return yield* new Integration.AuthorizationError({
+          cause: new Error("The selected account is no longer available. Select another account before retrying."),
+        })
       const selectedVariant = yield* withVariant(selected, variant)
       const headers = yield* authorized(identities.headers(selectedVariant.headers))
       const defaults = inheritedSettings(provider, selectedVariant.package)
