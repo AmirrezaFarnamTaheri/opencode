@@ -1,6 +1,7 @@
 # Launch the Windows development build and let Desktop manage its local service.
 [CmdletBinding()]
 param(
+    [switch]$CheckOnly,
     [Parameter(ValueFromRemainingArguments)]
     [string[]]$DesktopArguments
 )
@@ -12,14 +13,34 @@ $desktopExe = Join-Path $desktopRoot 'target/debug/opencode-desktop.exe'
 if (!(Test-Path -LiteralPath $desktopExe -PathType Leaf)) {
     throw 'Build OpenCode Dev first with scripts/build-windows-x64.ps1.'
 }
-if (!(Get-Command bun -CommandType Application -ErrorAction SilentlyContinue)) {
-    throw 'Bun must be on PATH to run the checkout CLI.'
+$repoRoot = Split-Path (Split-Path $desktopRoot -Parent) -Parent
+$requiredBun = ((Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json).packageManager -split '@', 2)[1]
+$bunCandidates = @(
+    (Get-Command bun -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+    (Join-Path $env:USERPROFILE '.bun/bin/bun.exe')
+    (Join-Path $repoRoot 'node_modules/bun/bin/bun.exe')
+)
+$npmCache = if ($env:npm_config_cache) { $env:npm_config_cache } else { Join-Path $env:LOCALAPPDATA 'npm-cache' }
+$bunCandidates += Get-ChildItem -LiteralPath (Join-Path $npmCache '_npx') -Directory -ErrorAction SilentlyContinue |
+    ForEach-Object { Join-Path $_.FullName 'node_modules/bun/bin/bun.exe' }
+$bun = $bunCandidates | Where-Object {
+    (Test-Path -LiteralPath $_ -PathType Leaf) -and ((& $_ --version) -eq $requiredBun)
+} | Select-Object -First 1
+if (!$bun) {
+    throw "Bun $requiredBun is required. Install that version or put it on PATH."
 }
+$previousPath = $env:Path
 $previousCli = $env:OPENCODE_DESKTOP_CLI_DEV
 try {
+    $env:Path = "$(Split-Path $bun -Parent);$previousPath"
     $env:OPENCODE_DESKTOP_CLI_DEV = $cliRoot
+    if ($CheckOnly) {
+        bun run --cwd $cliRoot --define=OPENCODE_VERSION=process.env.OPENCODE_VERSION src/index.ts --version
+        exit $LASTEXITCODE
+    }
     & $desktopExe --live --local-server --plugin-hot @DesktopArguments
     exit $LASTEXITCODE
 } finally {
     $env:OPENCODE_DESKTOP_CLI_DEV = $previousCli
+    $env:Path = $previousPath
 }
