@@ -9,6 +9,16 @@ import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { PermissionTable } from "./sql.js"
 import { PermissionSaved } from "@opencode/schema/permission-saved"
 
+// Only the server operator can set a maximum age. Repository settings cannot extend it.
+export const MaxAge = Context.Reference<number | undefined>("@opencode/PermissionSaved/MaxAge", {
+  defaultValue: () => {
+    const raw = process.env.OPENCODE_SAVED_PERMISSION_MAX_AGE_MS
+    if (raw === undefined) return undefined
+    const age = Number(raw)
+    return Number.isSafeInteger(age) && age > 0 ? age : 0
+  },
+})
+
 export const ID = PermissionSaved.ID
 export type ID = typeof ID.Type
 
@@ -62,7 +72,10 @@ const layer = Layer.effect(
         .where(input?.projectID ? eq(PermissionTable.project_id, input.projectID) : undefined)
         .all()
         .pipe(Effect.orDie)
-      return rows.map(info)
+      const age = yield* MaxAge
+      if (age === undefined) return rows.map(info)
+      const now = Date.now()
+      return rows.filter((row) => row.time_updated <= now && now - row.time_updated < age).map(info)
     })
 
     const add = Effect.fn("PermissionSaved.add")(function* (input: AddInput) {
@@ -77,7 +90,10 @@ const layer = Layer.effect(
             resource,
           })),
         )
-        .onConflictDoNothing()
+        .onConflictDoUpdate({
+          target: [PermissionTable.project_id, PermissionTable.action, PermissionTable.resource],
+          set: { time_updated: Date.now() },
+        })
         .run()
         .pipe(Effect.orDie)
     })

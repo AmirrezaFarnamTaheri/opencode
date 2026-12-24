@@ -969,6 +969,27 @@ describe("Permission", () => {
     }),
   )
 
+  it.effect("expires project approvals and accepts a fresh explicit grant", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const saved = yield* PermissionSaved.Service
+      const service = yield* Permission.Service
+      const grant = { projectID: Project.ID.global, action: "bash", resources: ["pwd"] }
+      yield* saved.add(grant)
+      const { db } = yield* Database.Service
+      yield* db.update(PermissionTable).set({ time_updated: Date.now() - 120000 }).run()
+      const check = () => service.ask(assertion({ action: "bash", resources: ["pwd"], save: ["pwd"] }))
+      expect((yield* check()).effect).toBe("allow")
+      const limited = () => saved.list().pipe(Effect.provideService(PermissionSaved.MaxAge, 60000))
+      expect(yield* limited()).toEqual([])
+      const pending = yield* check().pipe(Effect.provideService(PermissionSaved.MaxAge, 60000))
+      expect(pending.effect).toBe("ask")
+      yield* service.reply({ requestID: pending.id, reply: "always" })
+      expect(yield* limited()).toHaveLength(1)
+      expect((yield* check().pipe(Effect.provideService(PermissionSaved.MaxAge, 60000))).effect).toBe("allow")
+    }),
+  )
+
   it.effect("stores and removes saved resources for a project", () =>
     Effect.gen(function* () {
       yield* setup()

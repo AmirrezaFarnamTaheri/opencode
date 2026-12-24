@@ -111,3 +111,12 @@ concurrent work. Source references identify the user message and zero-based
 attachment position in the original export. Call references identify the
 assistant message and tool call. Neither includes file contents or tool output.
 Add `--sanitize` to remove those references and per-tool breakdowns.
+
+## Saved project approvals
+
+Set `OPENCODE_SAVED_PERMISSION_MAX_AGE_MS=3600000` on the server to honor
+saved project approvals for one hour after approval or editing. Reading a grant
+does not extend it. After expiry, the normal permission policy applies again.
+Choosing Allow always renews the grant. Zero or an invalid value disables
+saved approvals. This filter leaves stored rules intact, so removing the setting
+restores the original unlimited lifetime, including for previously filtered rules.
