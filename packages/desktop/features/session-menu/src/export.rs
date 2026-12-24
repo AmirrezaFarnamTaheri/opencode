@@ -14,6 +14,7 @@ use crate::Line;
 pub type ExportTarget = (ServerKey, String);
 
 pub const EXPORT_RECEIPT: &str = "export:receipt";
+pub const EXPORT_EVIDENCE: &str = "export:evidence";
 pub const EXPORT_JSON: &str = "export:json";
 pub const EXPORT_MARKDOWN: &str = "export:markdown";
 
@@ -22,13 +23,14 @@ pub const EXPORT_MARKDOWN: &str = "export:markdown";
 pub enum ExportFormat {
     Json,
     Receipt,
+    Evidence,
     Markdown,
 }
 
 impl ExportFormat {
     fn ext(self) -> &'static str {
         match self {
-            Self::Json | Self::Receipt => "json",
+            Self::Json | Self::Receipt | Self::Evidence => "json",
             Self::Markdown => "md",
         }
     }
@@ -36,7 +38,7 @@ impl ExportFormat {
     #[cfg(not(target_arch = "wasm32"))]
     fn filter_name(self) -> &'static str {
         match self {
-            Self::Json | Self::Receipt => "JSON",
+            Self::Json | Self::Receipt | Self::Evidence => "JSON",
             Self::Markdown => "Markdown",
         }
     }
@@ -44,18 +46,19 @@ impl ExportFormat {
     #[cfg(target_arch = "wasm32")]
     fn mime(self) -> &'static str {
         match self {
-            Self::Json | Self::Receipt => "application/json",
+            Self::Json | Self::Receipt | Self::Evidence => "application/json",
             Self::Markdown => "text/markdown;charset=utf-8",
         }
     }
 }
 
-/// The `Export >` submenu for a session; both formats share the session's export lock.
+/// The `Export >` submenu for a session; all formats share the session's export lock.
 pub fn submenu(enabled: bool) -> Line {
     let sub = Menu::new(t!("common.export"))
         .min_width(164.0)
         .item(popup::Item::new(EXPORT_JSON, t!("rune.session.exportJson")).enabled(enabled))
         .item(popup::Item::new(EXPORT_RECEIPT, t!("rune.session.exportReceipt")).enabled(enabled))
+        .item(popup::Item::new(EXPORT_EVIDENCE, t!("rune.session.exportEvidence")).enabled(enabled))
         .item(popup::Item::new(EXPORT_MARKDOWN, t!("rune.session.exportMarkdown")).enabled(enabled));
     Line::Sub { id: "export-menu".into(), title: t!("common.export").into(), enabled, menu: sub }
 }
@@ -63,6 +66,7 @@ pub fn submenu(enabled: bool) -> Line {
 /// Maps an export menu action id to its format; `None` for any other menu item.
 pub fn format(id: &str) -> Option<ExportFormat> {
     match id {
+        EXPORT_EVIDENCE => Some(ExportFormat::Evidence),
         EXPORT_RECEIPT => Some(ExportFormat::Receipt),
         EXPORT_JSON => Some(ExportFormat::Json),
         EXPORT_MARKDOWN => Some(ExportFormat::Markdown),
@@ -155,6 +159,9 @@ pub fn export_session_as(host: &mut dyn SessionMenuHost, server: &ServerKey, id:
     if let Err(e) = opencode_kit::async_task::spawn_async("session-export", async move {
         let result = match format {
             ExportFormat::Json => client.export_session(&job.1).await,
+            ExportFormat::Evidence => client.export_payload(&job.1).await.map(|(info, messages)| {
+                ("session-evidence.json".to_owned(), render_evidence(&info, &messages))
+            }),
             ExportFormat::Receipt => client.export_payload(&job.1).await.map(|(info, messages)| {
                 let name = "session-receipt.json".to_owned();
                 (name, render_receipt(&info, &messages))
@@ -281,5 +288,40 @@ fn render_receipt(info: &serde_json::Value, messages: &[serde_json::Value]) -> S
             "timedCalls": intervals.len(), "busyMs": busy, "cumulativeMs": cumulative,
         },
     });
+    format!("{report:#}\n")
+}
+
+/// Keep references navigable offline without copying prompts, signed URLs or tool payloads.
+fn render_evidence(info: &serde_json::Value, messages: &[serde_json::Value]) -> String {
+    use serde_json::json;
+    let mut sources = Vec::new();
+    let mut steps = Vec::new();
+    for message in messages {
+        if message["type"] == "user" {
+            for (index, file) in message["files"].as_array().into_iter().flatten().enumerate() {
+                sources.push(json!({
+                    "messageID": message["id"], "index": index,
+                    "name": file["name"], "mime": file["mime"], "source": file["source"]["type"],
+                }));
+            }
+        }
+        if message["type"] != "assistant" {
+            continue;
+        }
+        let calls: Vec<_> = message["content"].as_array().into_iter().flatten()
+            .filter(|item| item["type"] == "tool")
+            .map(|item| json!({
+                "callID": item["id"], "tool": item["name"], "status": item["state"]["status"],
+                "ran": item["time"]["ran"], "completed": item["time"]["completed"],
+            })).collect();
+        steps.push(json!({
+            "messageID": message["id"], "agent": message["agent"],
+            "provider": message["model"]["providerID"], "model": message["model"]["id"],
+            "files": message["snapshot"]["files"], "finish": message["finish"],
+            "failed": !message["error"].is_null() || message["finish"] == "error",
+            "retried": !message["retry"].is_null(), "calls": calls,
+        }));
+    }
+    let report = json!({ "sessionID": info["id"], "sources": sources, "steps": steps });
     format!("{report:#}\n")
 }

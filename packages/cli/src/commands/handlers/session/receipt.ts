@@ -48,9 +48,24 @@ export function receipt(data: SessionTransferData, sanitize: boolean) {
             }))
           : [],
       )
+  const citations = sanitize
+    ? undefined
+    : steps.flatMap((step) =>
+        step.content.flatMap((part, index) => {
+          if (part.type !== "text") return []
+          const links = new Set<string>()
+          for (const match of part.text.matchAll(/https?:\/\/[^\s<>"'`]+/gi)) {
+            const url = URL.parse(match[0].replace(/[.,;:!?\])]+$/, ""))
+            if (!url || url.username || url.password) continue
+            links.add(url.origin + url.pathname)
+          }
+          return Array.from(links, (url) => ({ messageID: step.id, index, url }))
+        }),
+      )
   const files = new Set(steps.flatMap((step) => step.snapshot?.files ?? []))
   return {
     sources,
+    citations,
     retries: steps.filter((step) => step.retry).length,
     outcome: data.info.outcome ?? "unknown",
     cost: data.info.cost,

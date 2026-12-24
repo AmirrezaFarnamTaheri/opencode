@@ -219,3 +219,15 @@ call, server and tool identity. Logs contain only a digest, timestamp and
 status. A claim blocks another dispatch under the same identity, including
 after a restart. A returned response does not prove a remote effect. Calls
 with new IDs, MCP app actions and non-MCP transports are outside this guard.
+
+## Offline evidence
+
+Desktop **Export → Evidence index (includes paths)** saves message IDs, file
+paths, routes, attachment positions and individual tool outcomes without prompt
+text or tool payloads. Treat this file as private. For a shareable aggregate,
+choose **Session receipt** instead.
+
+CLI receipts also index HTTP links mentioned in assistant text by message and
+content position. The index omits credentials, queries and fragments. Paths
+can contain private information. Use `--sanitize` to omit links entirely.
+These are references from the transcript, not independently verified sources.

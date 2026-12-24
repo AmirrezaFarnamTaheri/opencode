@@ -36,6 +36,10 @@ test("session export reports overlapping tool time and omits sensitive details o
         snapshot: { files: ["private.ts"] },
         content: [
           {
+            type: "text",
+            text: "[Source](https://example.org/article?key=secret#section) https://secret@example.org/hidden",
+          },
+          {
             type: "tool",
             id: "a",
             name: "private-tool",
@@ -111,8 +115,10 @@ test("session export reports overlapping tool time and omits sensitive details o
     if (flags.includes("--sanitize")) {
       expect(output).not.toContain("private")
       expect(output).not.toContain("msg_source")
+      expect(output).not.toContain("example.org")
       expect(output).not.toContain("byTool")
     } else {
+      expect(current.citations).toEqual([{ messageID: "msg_test", index: 0, url: "https://example.org/article" }])
       expect(current.sources[0]).toMatchObject({ messageID: "msg_source", name: "private.txt", index: 0 })
       expect(current.tools.calls[0]).toMatchObject({ messageID: "msg_test", callID: "a" })
       expect(current.tools.byTool).toContainEqual({ name: "read", count: 1, cumulativeMs: 10, failed: 1 })
