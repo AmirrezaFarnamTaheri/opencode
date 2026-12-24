@@ -1,3 +1,4 @@
+import * as Budget from "../budget.js"
 export * as SessionRunnerLLM from "./llm.js"
 
 import { Message } from "@opencode/ai/effect"
@@ -393,6 +394,7 @@ const layer = Layer.effect(
             })),
           )
         const activeCwd = yield* cwd.current(sessionID)
+        if (yield* Budget.exhausted(db, sessionID)) return yield* new StepFailedError({ error: Budget.failure })
         const outcome = yield* steps
           .attempt({
             isLocationClosed: lifecycle.isClosed,

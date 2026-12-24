@@ -1,3 +1,4 @@
+import * as Budget from "@opencode/core/session/budget"
 import { expect } from "bun:test"
 import {
   AI,
@@ -459,6 +460,21 @@ it.effect(
       expect(requests[0]?.native).toEqual({ reasoningEffort: "low" })
     }),
   { timeout: 15_000 },
+)
+
+it.effect("blocks auxiliary generation at the shared budget", () =>
+  Effect.gen(function* () {
+    const { session, instances } = yield* setup
+    const llm = yield* TestLLM.Test
+    const error = yield* SessionGenerate.generate({ session, prompt: "Check budget" }).pipe(
+      Effect.provideService(Instance.Service, instances),
+      Effect.provideService(AI.Service, TestAI.make(llm)),
+      Effect.provideService(Budget.Limit, 0),
+      Effect.flip,
+    )
+    expect(error).toBeInstanceOf(AIError)
+    expect(yield* llm.requests()).toHaveLength(0)
+  }).pipe(Effect.provide(TestLLM.layer())),
 )
 
 it.effect("regenerates a failed partial answer without mutating Session history", () =>

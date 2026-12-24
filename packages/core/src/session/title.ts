@@ -1,3 +1,4 @@
+import * as Budget from "./budget.js"
 export * as SessionTitle from "./title.js"
 
 import { isDeepStrictEqual } from "node:util"
@@ -96,6 +97,7 @@ export const layer = Layer.effect(
       })
       if (prepared.event.result !== undefined) return prepared.event.result
       const metadataKey = prepared.request.model.api.metadataKey ?? prepared.request.model.provider
+      if (yield* Budget.exhausted(db, input.session.id)) return
       yield* llm.stream(prepared.request, prepared.options).pipe(
         Stream.runForEach((event) => {
           // Responses can classify a text block only when it ends; filter after the stream completes.

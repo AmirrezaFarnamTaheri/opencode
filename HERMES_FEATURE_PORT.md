@@ -9,27 +9,27 @@ Target: OpenCode dev `e6a12c267125`.
 
 | #   | Hermes feature                | OpenCode entry point and port status                                                                                                                                                                                                    |
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01  | Route preview                 | Core agent and model resolver already choose models. Preview of the resolved route and temporary overrides remain open.                                                                                                                 |
-| 02  | Scope and change preview      | Core location, workspace and file-diff tools expose the inputs. A consolidated pre-run preview remains open.                                                                                                                            |
-| 03  | Activity and wait reasons     | Session events and the TUI session route carry activity. Audit explicit wait reasons across queue, approval and retry before adding UI.                                                                                                 |
+| 01  | Route preview                 | Run --preview reports requested and inherited choices. Server-resolved defaults and desktop override review remain open. |
+| 02  | Scope and change preview      | Run --preview lists directory and attachments. A consolidated change preview remains open. |
+| 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Retry reasons remain open. |
 | 04  | Failed-step recovery          | Session execution restart exists. Exact-step recovery and duplicate-side-effect handling remain open.                                                                                                                                   |
-| 05  | Account and allowance clarity | Core identity, credentials and usage limits are the owners. Account health and allowance attribution still need behavioral parity checks.                                                                                               |
-| 06  | Budget and cost               | Session stats already record tokens and cost. Pre-dispatch budget enforcement remains open, including auxiliary and child work.                                                                                                         |
-| 07  | Delegation tree               | Core subagent and job mechanisms exist. Parent-child discovery and parallel work display need verification across clients.                                                                                                              |
-| 08  | Results and verification      | CLI tool statistics now display succeeded, failed and unfinished counts separately, with p50 retained. Per-run evidence and verification receipts remain open.                                                                          |
-| 09  | Context pressure              | Core context usage and compaction exist. Verify the warnings and recovery evidence in each client.                                                                                                                                      |
+| 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
+| 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. In-flight reservations remain open. |
+| 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop parity remains open. |
+| 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. Verification target assertions remain open. |
+| 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. Interactive recovery remains open. |
 | 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. The CLI can list, edit, share, withdraw and forget notes. |
 | 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Interactive recall inspection remains open.                                                                                 |
 | 12  | Tool readiness                | Core tool registry and MCP modules are the owners. A consolidated readiness and cleanup view remains open.                                                                                                                              |
-| 13  | Permission grants             | Core permissions own approval. Expiry and receipt-backed external side effects remain open.                                                                                                                                             |
+| 13  | Permission grants             | Server can limit saved approval age per project. Per-action expiry and external effect receipts remain open. |
 | 14  | Market review                 | OpenCode plugin catalog and lifecycle own installation. Staged upgrade review, translation and rollback need separate parity checks.                                                                                                    |
 | 15  | Routine reliability           | OpenCode has core automation and jobs. Exposure of missed runs and manual recovery remains open.                                                                                                                                        |
-| 16  | Branch comparison and resume  | Session forking, worktrees and snapshots exist. Comparison and safe resume across branches remain open.                                                                                                                                 |
+| 16  | Branch comparison and resume  | Session export --compare reports baseline differences. Safe branch resume remains open. |
 | 17  | Reviewed workflows            | Custom commands and automation are extension points. Persisted approved steps and invalidation on draft changes remain open.                                                                                                            |
-| 18  | Diagnostics                   | Core event logging and CLI server connection diagnostics are entry points. Redacted support exports need explicit coverage.                                                                                                             |
+| 18  | Diagnostics                   | Session inspect --sanitize omits identifiers. Desktop receipt export omits names, paths and transcript content. |
 | 19  | Code navigation               | Native search and reference tools cover discovery. A dependency map remains open.                                                                                                                                                       |
-| 20  | Performance trends            | Session stats expose cost, tool timing and activity. Overlap-aware wall time and historical bottleneck trends remain open.                                                                                                              |
-| 21  | Sources and evidence          | References, artifacts and web search exist. Offline citations and reusable evidence browsing remain open.                                                                                                                               |
+| 20  | Performance trends            | CLI and desktop measure overlapping tool time. CLI compares per-tool durations and failures between sessions. |
+| 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. Offline web citations and evidence browsing remain open. |
 
 ## Other fork changes
 
@@ -133,3 +133,13 @@ Omit `--sanitize` to include session IDs.
 On desktop, open a live session and choose **More options → Export → Session
 receipt**. The JSON includes aggregate timings, counts, outcome and usage.
 It omits prompt text, paths, provider names, tool names and session IDs.
+
+## Session tree budget
+
+Set `OPENCODE_SESSION_TREE_BUDGET_USD` on the server to check recorded USD cost
+across a session, its ancestors and all their descendants before each primary
+attempt, title, session generation and compaction request. The default is
+unlimited. Zero or invalid values block these requests. A reached threshold
+stops new requests. This is not a billing cap. Concurrent requests can finish
+after the check, unpriced work may record zero cost, and deleting sessions
+removes their recorded cost from the tree.

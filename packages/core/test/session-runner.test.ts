@@ -1,3 +1,4 @@
+import * as Budget from "@opencode/core/session/budget"
 import { Clock } from "effect"
 import { describe, expect, test } from "bun:test"
 import {
@@ -1080,6 +1081,37 @@ const watchRename = Effect.fnUntraced(function* (sessionID: Session.ID) {
 })
 
 describe("SessionRunnerLLM", () => {
+  scenario("stops provider dispatch when a child consumes the shared budget", function* (s) {
+    const child = Session.ID.make("ses_budget_child")
+    yield* insertSession(child, sessionID)
+    yield* s.db.update(SessionTable).set({ cost: 1 }).where(eq(SessionTable.id, child)).run()
+    yield* s.llm.push(TestLLM.text("Should not run", "budget"))
+    yield* s.admit("budget check")
+    const runner = yield* SessionRunner.Service
+    const error = yield* runner
+      .drain({ sessionID, at: { _tag: "Fresh", forced: true } })
+      .pipe(Effect.provideService(Budget.Limit, 1), Effect.flip)
+    expect(error).toMatchObject({ error: { type: "budget-exhausted" } })
+    expect(s.requests).toHaveLength(0)
+  })
+
+  scenario("blocks manual compaction at the shared budget", function* (s) {
+    yield* s.llm.push(TestLLM.text("Earlier answer", "text-history"))
+    yield* s.runPrompt("Earlier question")
+    s.requests.length = 0
+    const item = yield* s.session.compact({ sessionID, delivery: "steer" })
+    const runner = yield* SessionRunner.Service
+    yield* runner.drain({ sessionID, at: { _tag: "Fresh", forced: true } }).pipe(
+      Effect.provideService(Budget.Limit, 0),
+      Effect.exit,
+    )
+    expect(s.requests).toHaveLength(0)
+    expect((yield* s.messages).find((message) => message.id === item.id)).toMatchObject({
+      type: "compaction",
+      status: "failed",
+    })
+  })
+
   scenario("generates the title while the first model step is still running", function* (s) {
     yield* prepareTitleGeneration
 
@@ -7344,7 +7376,10 @@ describe("SessionRunnerLLM", () => {
       yield* Queue.take(scheduled)
       yield* TestClock.adjust("1599 millis")
       expect(s.requests).toHaveLength(1)
-      yield* TestClock.adjust("1201 millis")
+      yield* TestClock.adjust("801 millis")
+      // Wait for the retried request before advancing its simulated response latency.
+      yield* s.llm.wait(2)
+      yield* TestClock.adjust("400 millis")
       yield* Fiber.join(run)
 
       expect(s.requests).toHaveLength(2)

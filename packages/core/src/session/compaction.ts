@@ -1,3 +1,4 @@
+import * as Budget from "./budget.js"
 export * as SessionCompaction from "./compaction.js"
 
 import {
@@ -535,6 +536,8 @@ export const layer = Layer.effect(
             context.model.limit,
             size && { ...size, estimated: size.estimated + Token.estimate(prompt) },
           )
+          if (yield* Budget.exhausted(db, context.session.id))
+            return yield* Effect.fail<Failure>({ error: Budget.failure })
           const reply = yield* stream(context, prompted, prepared, background)
           if (filled(reply.text)) return reply
 
@@ -543,6 +546,8 @@ export const layer = Layer.effect(
             context.model.limit,
             size && { ...size, estimated: size.estimated + Token.estimate(prompt) + Token.estimate(NUDGE) },
           )
+          if (yield* Budget.exhausted(db, context.session.id))
+            return yield* Effect.fail<Failure>({ error: Budget.failure })
           const retry = yield* stream(context, nudged, prepared, background)
           if (filled(retry.text)) return retry
           return yield* Effect.fail<Failure>({
