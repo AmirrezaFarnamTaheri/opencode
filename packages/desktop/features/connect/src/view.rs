@@ -32,7 +32,11 @@ const POPULAR: [&str; 10] = ["opencode-go", "opencode", "google-ai-plan", "opena
 /// Claude Agent is its own provider, but people look for a Claude plan under Anthropic, so the
 /// lists of providers to connect show it there (`providers/catalog/order.ts` `listedUnder`,
 /// `opencode#70138`).
-const LISTED_UNDER: [(&str, &str); 2] = [("claude-agent", "anthropic"), ("antigravity-acp", "google-ai-plan")];
+const LISTED_UNDER: [(&str, &str); 3] = [
+    ("claude-agent", "anthropic"),
+    ("antigravity-acp", "google"),
+    ("google-ai-plan", "google"),
+];
 
 pub(crate) fn listed_under(id: &str) -> Option<&'static str> {
     LISTED_UNDER.iter().find(|(child, _)| *child == id).map(|(_, parent)| *parent)
@@ -116,7 +120,7 @@ pub fn groups(host: &dyn ConnectHost) -> Vec<(&'static str, Vec<Row>)> {
             let of = members(&i.id);
             let direct = query.is_empty() || of.iter().any(|m| fold.contains(&format!("{} {}", m.id, m.name), query));
             let via_term = !direct && of.iter().any(|m| search_terms(&m.id).iter().any(|term| fold.contains(term, query)));
-            let name = if i.id == "google-ai-plan" && of.iter().any(|m| m.id == "antigravity-acp") {
+            let name = if i.id == "google" {
                 "Google".to_owned()
             } else { i.name.clone() };
             (direct || via_term).then(|| (row_of(i, name, &of.iter().flat_map(|m| m.connections.iter()).collect::<Vec<_>>()), via_term))

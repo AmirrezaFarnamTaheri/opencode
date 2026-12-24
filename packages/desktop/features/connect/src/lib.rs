@@ -539,7 +539,7 @@ fn open_with(host: &mut dyn ConnectHost, provider: Option<&str>, from_settings: 
         let accounts = accounts_of(host, id);
         // A provider that isn't connected yet opens at its group, as picking it from the list does
         // (`controller.ts` `initial`, `opencode#70138`).
-        if accounts.count == 0 && grouped(host, id) {
+        if (!accounts_step || accounts.count == 0) && grouped(host, id) {
             return connect_event(host, Event::GroupSelected(id.to_owned()), tx);
         }
         connect_event(host, Event::Selected { provider: id.to_owned(), from_picker: accounts_step, accounts }, tx);
@@ -551,7 +551,9 @@ fn open_with(host: &mut dyn ConnectHost, provider: Option<&str>, from_settings: 
 fn grouped(host: &dyn ConnectHost, id: &str) -> bool {
     let standalone = host.connect().dialog().is_some_and(|o| o.dialog.standalone);
     let list = catalog::dialog_integrations(host).unwrap_or_default();
-    !standalone && list.iter().any(|i| view::listed_under(&i.id) == Some(id))
+    // The API-key integration can arrive before either Google sign-in plugin.
+    // Keep the group open so their catalog updates add the sign-in options in place.
+    !standalone && (id == "google" || list.iter().any(|i| view::listed_under(&i.id) == Some(id)))
 }
 
 /// Picks `id` from the list: a grouped provider opens its group first (`controller.ts` `select`).

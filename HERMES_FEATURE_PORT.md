@@ -3,7 +3,7 @@
 Source: Hermes fork main `7924aba5f7d`, compared with NousResearch main `6875b4abf467`.
 The range contains 162 commits, including 125 non-merge commits. The roadmap below
 tracks the capabilities separately from the fixes and refactors in that range.
-Target: OpenCode dev `07c65373387c`.
+Target: OpenCode dev `1df3dca34ca8`.
 
 ## Desktop roadmap
 
@@ -335,7 +335,10 @@ Verification does not follow paths in the snapshot or authenticate metadata.
 
 ## Google Antigravity and Orchestrator
 
-In desktop Providers, open Google and choose Google · Antigravity. OpenCode
+In desktop Providers, open Google and choose Google · Antigravity. The Google
+group also contains the Gemini API key and Google AI Ultra sign-in.
+After connecting, use the account menu on the Antigravity provider row to add,
+select, rename or remove an account. OpenCode
 uses the installed Antigravity CLI, its own Google sign-in, and its ACP model
 catalog. The first connection uses the primary CLI account. Adding another
 account uses a separate CLI home. Shared Google sessions cannot be registered
@@ -347,7 +350,8 @@ the selected model against the account's live catalog when it starts a request.
 This integration currently supports text requests and does not expose ACP file
 or tool requests to the OpenCode session.
 
-Choose Orchestrator · Plan current draft in the desktop command palette. Pick
+Choose Orchestrator above the chat composer, or find Plan current draft in
+the desktop command palette. Pick
 the planner and its effort, preview which model will execute, and review or edit
 the proposed plan before inserting it. A saved planner applies to that server
 and project in Desktop. Generation uses the stateless text endpoint, so it

@@ -3,6 +3,7 @@ module.exports = function register(ctx) {
     const dialogs = ctx.GetService("Dialog");
     const sessions = ctx.GetService("Sessions");
     const servers = ctx.GetService("Servers");
+    const tabs = ctx.GetService("Tabs");
     const process = ctx.GetService("Process");
     const local = () => servers.Endpoint()?.key === "local" && servers.Endpoint()?.sameMachine === true && !!sessions.Routed()?.directory;
     const prompt = async (title) => (await dialogs.PromptAsync({ title }))?.trim();
@@ -27,7 +28,8 @@ module.exports = function register(ctx) {
         ready: "Check connectors, skills and routines",
         routine: "Run an idle routine",
         health: "View local account health",
-        diagnostics: "Review sanitized diagnostics",
+        permissions: "Review saved permission grants",
+        diagnostics: "Review and copy sanitized diagnostics",
     };
     ctx.AddCommand({
         id: "review", title: "Review session and evidence", section: "session", requiresSession: true,
@@ -105,7 +107,11 @@ module.exports = function register(ctx) {
                     })));
                     if (index != null) {
                         const { retry, ...row } = rows[Number(index)];
-                        await show(title, { ...row, lastRecordedRetry: retry });
+                        if (row.id && row.id !== id && await dialogs.ConfirmAsync({title,body:JSON.stringify({ ...row, lastRecordedRetry: retry },null,2),confirmLabel:"Open session"})) {
+                            tabs.Open({server:"local",sessionId:row.id});
+                        } else if (row.id === id || !row.id) {
+                            await show(title, { ...row, lastRecordedRetry: retry });
+                        }
                     }
                 }
                 if (action === "compact" && await dialogs.ConfirmAsync({title, body:"Request compaction only if idle and at threshold? This may incur model charges."})) {
@@ -184,11 +190,28 @@ module.exports = function register(ctx) {
                         await show(title, await run([...readiness, "--run-routine", selected]));
                 }
                 if (action === "health") await show(title, await run(["auth","list","--health"]));
-                if (action === "diagnostics") await show(title, {
-                    activity: await run([...inspect,"--sanitize"]),
-                    readiness: await run([...readiness,"--sanitize"]),
-                    receipt: await run([...receipt,"--sanitize"]),
-                });
+                if (action === "permissions") {
+                    const { sessions: [root] } = await run(inspect);
+                    if (!root.projectID) throw new Error("No saved permission scope for this session.");
+                    const server = ctx.GetService("Server");
+                    const response = await server.RequestAsync("GET", "/api/permission/saved?projectID=" + encodeURIComponent(root.projectID), null, {server:"local",directory});
+                    if (!response.ok) throw new Error("Could not read saved permissions.");
+                    const policy = root.savedApprovalPolicy;
+                    const grants = response.json.data.map(({action,resource,time}) => {
+                        const age = Math.min(policy?.globalMs ?? Infinity, policy?.actionMs["*"] ?? Infinity, policy?.actionMs[action] ?? Infinity);
+                        return {action,resource,expiresAt:Number.isFinite(age) ? new Date(time.updated + age).toISOString() : null};
+                    });
+                    await show(title, {policy,grants});
+                }
+                if (action === "diagnostics") {
+                    const report = {
+                        activity: await run([...inspect,"--sanitize"]),
+                        readiness: await run([...readiness,"--sanitize"]),
+                        receipt: await run([...receipt,"--sanitize"]),
+                    };
+                    const body = JSON.stringify(report,null,2);
+                    if (await dialogs.ConfirmAsync({title,body,confirmLabel:"Copy report"})) ctx.GetService("System").CopyText(body);
+                }
             } catch {
                 await show("Review unavailable", "Check the local service and selected project. If a submission was interrupted, inspect the session before retrying.");
             }

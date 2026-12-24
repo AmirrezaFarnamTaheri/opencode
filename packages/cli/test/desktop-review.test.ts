@@ -6,12 +6,13 @@ function host(action: string, answer?: string, key = "local") {
   const alerts: string[] = []
   const choices = [action, answer]
   const services = {
+    System: { CopyText: (body: string) => alerts.push(body) },
     Servers: { Endpoint: () => ({ key, sameMachine: key === "local" }) },
     Sessions: { Routed: () => ({ id: "ses_example", directory: "/project" }) },
     Dialog: {
       SelectAsync: () => choices.shift(),
       PromptAsync: () => answer,
-      ConfirmAsync: () => false,
+      ConfirmAsync: ({ confirmLabel }: { confirmLabel?: string }) => confirmLabel === "Copy report",
       AlertAsync: ({ body }: { body: string }) => alerts.push(body),
     },
     Process: {

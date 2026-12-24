@@ -9,7 +9,7 @@ function fixture(change = "", mode = "once") {
   const inputs = ["0", "high", mode]
   const services = {
     Composer: {
-      Active: () => true,
+      Active: () => change !== "settings",
       Text: () => draft,
       Directory: () => "/work",
       Model: () => ({ providerId: "chat", modelId: "executor" }),
@@ -50,14 +50,29 @@ function fixture(change = "", mode = "once") {
     },
   }
   let run!: () => Promise<void>
+  let pill!: { show: () => { label: string }; run: typeof run }
   register({
     GetService: (name: keyof typeof services) => services[name],
+    AddComposerPill: (item: typeof pill) => {
+      pill = item
+    },
     AddCommand: (command: { run: typeof run }) => {
       run = command.run
     },
   })
-  return { run, draft: () => draft, saved: () => saved, calls, alerts }
+  return { run, pill, draft: () => draft, saved: () => saved, calls, alerts }
 }
+
+test("Orchestrator is available beside the composer and explains the Settings case", async () => {
+  const app = fixture()
+  expect(app.pill.show().label).toBe("Orchestrator")
+  await app.pill.run()
+  expect(app.draft()).toContain("edited plan")
+  const settings = fixture("settings")
+  await settings.run()
+  expect(settings.calls).toEqual([])
+  expect(settings.alerts[0]).toContain("Return to a session")
+})
 
 test("Orchestrator asks a separate planner and only inserts the edited result", async () => {
   const app = fixture()

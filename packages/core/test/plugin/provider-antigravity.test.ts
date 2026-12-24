@@ -64,8 +64,23 @@ it.live("uses the native Google account lifecycle and refreshes the picker after
       if (name === "neon")
         expect(model?.variants.map((x) => x.id)).toEqual(["high", "low"].map((id) => Model.VariantID.make(id)))
     }
-    expect(
-      (yield* integrations.get(integrationID))?.connections.map((c) => (c.type === "credential" ? c.label : "")),
-    ).toEqual(["Second", "First"])
+    const accounts = (yield* integrations.get(integrationID))?.connections.filter((c) => c.type === "credential")
+    if (!accounts || accounts.length !== 2) throw new Error("Missing registered accounts")
+    const [second, first] = accounts
+    expect(accounts.map((account) => account.label)).toEqual(["Second", "First"])
+    yield* integrations.connection.activate(first.id)
+    const neon = yield* models
+      .get(Provider.ID.make(integrationID), Model.ID.make("neon"))
+      .pipe(Effect.repeat({ until: Boolean, schedule: Schedule.spaced("5 millis"), times: 100 }))
+    if (!neon) throw new Error("Previous account catalog was not restored")
+    const resolver = yield* ModelResolver.Service
+    expect((yield* resolver.resolveModel(neon)).credentialID).toBe(first.id)
+    yield* integrations.connection.remove(first.id)
+    const helium = yield* models
+      .get(Provider.ID.make(integrationID), Model.ID.make("helium"))
+      .pipe(Effect.repeat({ until: Boolean, schedule: Schedule.spaced("5 millis"), times: 100 }))
+    if (!helium) throw new Error("Remaining account catalog was not restored")
+    expect((yield* resolver.resolveModel(helium)).credentialID).toBe(second.id)
+    expect((yield* integrations.get(integrationID))?.connections).toHaveLength(1)
   }).pipe(Effect.provide(ModelResolver.layer)),
 )

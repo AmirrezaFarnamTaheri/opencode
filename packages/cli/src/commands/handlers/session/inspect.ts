@@ -39,6 +39,7 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
             index: sessions.length,
             parent: info.parentID ? indices.get(info.parentID) : undefined,
             id: input.sanitize ? undefined : sessionID,
+            projectID: input.sanitize ? undefined : info.projectID,
             running: active[sessionID]?.type === "running",
             retry: retry
               ? { attempt: retry.attempt, at: retry.at, reason: input.sanitize ? undefined : retry.error }

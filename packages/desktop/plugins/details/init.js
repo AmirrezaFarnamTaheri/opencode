@@ -382,6 +382,17 @@ module.exports = plugin.defineWindow((ctx) => {
                     })
                 );
             }
+            if (Servers.Endpoint()?.key === "local") {
+                rows.push(ui.button({
+                    key: "details-review",
+                    text: "Review session and evidence",
+                    variant: "ghost",
+                    onPress: () => {
+                        Popover.Close();
+                        Commands.Run("details.review");
+                    },
+                }));
+            }
             // The session's automations, after the server's lists; hidden while it has none.
             const scheduled = getAutomations().read(env, session.id);
             if (scheduled.length > 0) {

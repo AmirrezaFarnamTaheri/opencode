@@ -231,9 +231,10 @@ fn collect_provider_lists<'a>(
     if popular.iter().any(|(_, id, _)| id == "anthropic") {
         popular.retain(|(_, id, _)| id != "claude-agent");
     }
-    if integrations.iter().any(|i| i.id == "antigravity-acp") {
-        for (_, id, name) in &mut popular {
-            if id == "google-ai-plan" { *name = "Google".to_owned(); }
+    if popular.iter().any(|(_, id, _)| id == "google") {
+        popular.retain(|(_, id, _)| id != "google-ai-plan");
+        if let Some((_, _, name)) = popular.iter_mut().find(|(_, id, _)| id == "google") {
+            *name = "Google".to_owned();
         }
     }
     (displayed, popular.into_iter().map(|(_, id, name)| (id, name)).collect())

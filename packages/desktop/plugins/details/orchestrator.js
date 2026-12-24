@@ -73,16 +73,34 @@ module.exports = function register(ctx) {
         composer.Focus();
     }
 
+    async function run() {
+        if (busy) return null;
+        busy = true;
+        try {
+            if (!composer.Active()) {
+                await dialogs.AlertAsync({ title: "Orchestrator", body: "Return to a session and type a draft. Then choose Orchestrator beside the composer." });
+                return null;
+            }
+            await plan();
+        } catch (error) {
+            await dialogs.AlertAsync({ title: "Orchestrator", body: error.message || "Planning failed" });
+        } finally {
+            busy = false;
+        }
+        return null;
+    }
+
+    ctx.AddComposerPill({
+        id: "orchestrator",
+        order: 20,
+        show: () => ({ label: "Orchestrator", title: "Plan the current draft" }),
+        run,
+    });
     ctx.AddCommand({
-        id: "orchestrator", title: "Orchestrator · Plan current draft", section: "session",
-        keywords: "planner executor reasoning effort review", enabled: () => !busy && composer.Active(),
-        run: async () => {
-            if (busy) return null;
-            busy = true;
-            try { await plan(); }
-            catch (error) { await dialogs.AlertAsync({ title: "Orchestrator", body: error.message || "Planning failed" }); }
-            finally { busy = false; }
-            return null;
-        },
+        id: "orchestrator",
+        title: "Orchestrator · Plan current draft",
+        section: "general",
+        keywords: "planner executor reasoning effort review",
+        run,
     });
 };
