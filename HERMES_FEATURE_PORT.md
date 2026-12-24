@@ -103,3 +103,11 @@ workspace allowances. Configured credentials have not undergone a live provider
 probe. The workspace budget applies to the reported workspace. Use
 `opencode auth list --sanitize` to omit integration IDs, credential labels,
 account IDs and the workspace name.
+
+Use `opencode session export SESSION_ID --compare BASELINE_ID` to compare
+cost, failed steps, file counts and execution time. Positive deltas mean
+the selected session used more than the baseline. Per-tool totals include
+concurrent work. Source references identify the user message and zero-based
+attachment position in the original export. Call references identify the
+assistant message and tool call. Neither includes file contents or tool output.
+Add `--sanitize` to remove those references and per-tool breakdowns.

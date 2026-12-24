@@ -14,6 +14,20 @@ test("session export reports overlapping tool time and omits sensitive details o
     },
     messages: [
       {
+        type: "user",
+        id: "msg_source",
+        text: "secret",
+        time: { created: 0 },
+        files: [
+          {
+            data: "YWJj",
+            mime: "text/plain",
+            name: "private.txt",
+            source: { type: "uri", uri: "https://example.org/secret" },
+          },
+        ],
+      },
+      {
         id: "msg_test",
         type: "assistant",
         agent: "build",
@@ -56,7 +70,12 @@ test("session export reports overlapping tool time and omits sensitive details o
       return Response.json({ data: url.pathname.endsWith("/export") ? data : { version: "local" } })
     },
   })
-  for (const flags of [[], ["--sanitize"], ["--sanitize", "--compare", "ses_baseline"]]) {
+  for (const flags of [
+    [],
+    ["--sanitize"],
+    ["--compare", "ses_baseline"],
+    ["--sanitize", "--compare", "ses_baseline"],
+  ]) {
     const child = Bun.spawn(
       [
         process.execPath,
@@ -79,7 +98,7 @@ test("session export reports overlapping tool time and omits sensitive details o
     expect(code, error).toBe(0)
     const report = JSON.parse(output)
     if (flags.includes("--compare"))
-      expect(report.delta).toEqual({ cost: 0.75, steps: 1, failedSteps: 0, busyMs: 14, changedFileCount: 1 })
+      expect(report.delta).toMatchObject({ cost: 0.75, steps: 1, failedSteps: 0, busyMs: 14, changedFileCount: 1 })
     expect((report.current ?? report).tools).toMatchObject({
       succeeded: 1,
       failed: 1,
@@ -88,6 +107,16 @@ test("session export reports overlapping tool time and omits sensitive details o
       cumulativeMs: 20,
     })
     expect(output).not.toContain("secret")
-    expect(output.includes("private")).toBe(flags.length === 0)
+    const current = report.current ?? report
+    if (flags.includes("--sanitize")) {
+      expect(output).not.toContain("private")
+      expect(output).not.toContain("msg_source")
+      expect(output).not.toContain("byTool")
+    } else {
+      expect(current.sources[0]).toMatchObject({ messageID: "msg_source", name: "private.txt", index: 0 })
+      expect(current.tools.calls[0]).toMatchObject({ messageID: "msg_test", callID: "a" })
+      expect(current.tools.byTool).toContainEqual({ name: "read", count: 1, cumulativeMs: 10, failed: 1 })
+      if (report.delta) expect(report.delta.byTool).toContainEqual({ name: "read", cumulativeMs: 10, failed: 1 })
+    }
   }
 }, 90000)

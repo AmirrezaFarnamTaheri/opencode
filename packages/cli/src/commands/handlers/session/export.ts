@@ -80,7 +80,16 @@ export default Runtime.handler(
         })
         const baseline = receipt(baselineData, input.sanitize)
         const current = receipt(currentData, input.sanitize)
+        const before = new Map(baseline.tools.byTool?.map((row) => [row.name, row]))
+        const after = new Map(current.tools.byTool?.map((row) => [row.name, row]))
         const delta = {
+          byTool: input.sanitize
+            ? undefined
+            : Array.from(new Set([...before.keys(), ...after.keys()]), (name) => ({
+                name,
+                cumulativeMs: (after.get(name)?.cumulativeMs ?? 0) - (before.get(name)?.cumulativeMs ?? 0),
+                failed: (after.get(name)?.failed ?? 0) - (before.get(name)?.failed ?? 0),
+              })).sort((a, b) => b.cumulativeMs - a.cumulativeMs),
           cost: current.cost - baseline.cost,
           steps: current.steps - baseline.steps,
           failedSteps: current.failedSteps - baseline.failedSteps,

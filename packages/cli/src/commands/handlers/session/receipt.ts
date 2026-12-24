@@ -6,6 +6,8 @@ export function receipt(data: SessionTransferData, sanitize: boolean) {
     step.content
       .filter((part) => part.type === "tool")
       .map((part) => ({
+        messageID: step.id,
+        callID: part.id,
         name: sanitize ? undefined : part.name,
         status: part.state.status,
         start: part.time.ran,
@@ -23,8 +25,33 @@ export function receipt(data: SessionTransferData, sanitize: boolean) {
     busy += Math.max(0, end - Math.max(start, until))
     until = Math.max(until, end)
   }
+  const timings = new Map<string, { count: number; cumulativeMs: number; failed: number }>()
+  for (const call of calls) {
+    if (!call.name) continue
+    const row = timings.get(call.name) ?? { count: 0, cumulativeMs: 0, failed: 0 }
+    row.count++
+    if (call.status === "error") row.failed++
+    if (call.start !== undefined && call.end !== undefined && call.end >= call.start)
+      row.cumulativeMs += call.end - call.start
+    timings.set(call.name, row)
+  }
+  const sources = sanitize
+    ? undefined
+    : data.messages.flatMap((message) =>
+        message.type === "user"
+          ? (message.files ?? []).map((file, index) => ({
+              messageID: message.id,
+              index,
+              mime: file.mime,
+              name: file.name,
+              source: file.source.type,
+            }))
+          : [],
+      )
   const files = new Set(steps.flatMap((step) => step.snapshot?.files ?? []))
   return {
+    sources,
+    retries: steps.filter((step) => step.retry).length,
     outcome: data.info.outcome ?? "unknown",
     cost: data.info.cost,
     tokens: data.info.tokens,
@@ -41,6 +68,11 @@ export function receipt(data: SessionTransferData, sanitize: boolean) {
       timedCalls: intervals.length,
       busyMs: busy,
       cumulativeMs: total,
+      byTool: sanitize
+        ? undefined
+        : Array.from(timings, ([name, row]) => ({ name, ...row })).sort(
+            (a, b) => b.cumulativeMs - a.cumulativeMs || a.name.localeCompare(b.name),
+          ),
       calls: sanitize ? undefined : calls,
     },
   }
