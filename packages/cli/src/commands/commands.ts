@@ -332,6 +332,20 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           description: "List plugins",
           globalFlags: ServerFlags,
           params: {
+            favorite: Flag.String("favorite").pipe(
+              Flag.withDescription("Pin a plugin ID or package target"),
+              Flag.optional,
+            ),
+            hide: Flag.String("hide").pipe(
+              Flag.withDescription("Hide a plugin from the list without disabling it"),
+              Flag.optional,
+            ),
+            reset: Flag.String("reset").pipe(
+              Flag.withDescription("Restore the default listing for a plugin"),
+              Flag.optional,
+            ),
+            showHidden: Flag.Boolean("show-hidden").pipe(Flag.withDefault(false)),
+            favoritesOnly: Flag.Boolean("favorites-only").pipe(Flag.withDefault(false)),
             builtin: Flag.Boolean("builtin").pipe(
               Flag.withDescription("Include built-in server plugins"),
               Flag.withDefault(false),

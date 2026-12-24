@@ -231,3 +231,11 @@ CLI receipts also index HTTP links mentioned in assistant text by message and
 content position. The index omits credentials, queries and fragments. Paths
 can contain private information. Use `--sanitize` to omit links entirely.
 These are references from the transcript, not independently verified sources.
+
+## Plugin preferences
+
+Use `opencode plugin list --favorite ID` to pin an installed package or local
+plugin. Use `--hide ID` to leave it enabled while hiding its listing. Filter
+with `--favorites-only`, inspect hidden entries with `--show-hidden`, or clear
+a preference with `--reset ID`. Preferences stay on the local machine and
+apply to the same target across projects.

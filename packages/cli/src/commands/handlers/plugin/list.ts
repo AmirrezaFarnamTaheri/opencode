@@ -1,6 +1,7 @@
 import { EOL } from "node:os"
 import path from "node:path"
-import { Effect } from "effect"
+import { Effect, FileSystem, Option, Schema } from "effect"
+import { Flock } from "@opencode/util/flock"
 import { OpenCode, type PluginInfo } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
 import { Commands } from "../../commands"
@@ -43,7 +44,55 @@ export default Runtime.handler(
         return [{ target, version: installed.version }]
       }),
     )
-    const output = format(response.data, configured.flat(), input.builtin)
+    const fs = yield* FileSystem.FileSystem
+    const file = path.join(global.state, "plugin-list.json")
+    const read = fs.readFileString(file).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("[]")),
+      Effect.flatMap(
+        Schema.decodeUnknownEffect(
+          Schema.fromJsonString(
+            Schema.Array(
+              Schema.Struct({
+                target: Schema.String,
+                preference: Schema.Literals(["favorite", "hidden"]),
+              }),
+            ),
+          ),
+        ),
+      ),
+    )
+    const selections = [input.favorite, input.hide, input.reset].flatMap(Option.toArray)
+    if (selections.length > 1) return yield* Effect.fail(new Error("Select one listing change at a time"))
+    const selected = selections[0]
+    const rows = configured.flat()
+    if (selected !== undefined) {
+      const ids = response.data.flatMap((plugin) =>
+        plugin.source.type === "builtin" || plugin.source.type === "sdk"
+          ? []
+          : [{ id: plugin.id, target: plugin.source.type === "package" ? plugin.source.target : plugin.source.path }],
+      )
+      const matches = new Set([
+        ...ids.filter((item) => item.id === selected || item.target === selected).map((item) => item.target),
+        ...rows.filter((item) => item.target === selected).map((item) => item.target),
+      ])
+      if (matches.size !== 1) return yield* Effect.fail(new Error("Choose one installed plugin by exact ID or target"))
+      const target = Array.from(matches)[0]!
+      yield* fs.makeDirectory(global.state, { recursive: true })
+      yield* Effect.acquireUseRelease(
+        Effect.promise((signal) => Flock.acquire(file, { dir: path.join(global.state, "locks"), signal })),
+        () =>
+          Effect.gen(function* () {
+            const prefs = (yield* read).filter((item) => item.target !== target)
+            if (Option.isNone(input.reset))
+              prefs.push({ target, preference: Option.isSome(input.hide) ? "hidden" : "favorite" })
+            yield* fs.writeFileString(file + ".tmp", JSON.stringify(prefs), { mode: 0o600 })
+            yield* fs.rename(file + ".tmp", file)
+          }),
+        (lock) => Effect.promise(() => lock.release()),
+      )
+    }
+    const preferences = new Map((yield* read).map((item) => [item.target, item.preference]))
+    const output = format(response.data, rows, input.builtin, preferences, input.showHidden, input.favoritesOnly)
     if (!output) {
       process.stdout.write("No plugins found" + EOL)
       return
@@ -56,6 +105,9 @@ export function format(
   plugins: readonly PluginInfo[],
   tui: ReadonlyArray<{ readonly target: string; readonly version?: string }>,
   builtin = false,
+  preferences: ReadonlyMap<string, string> = new Map(),
+  showHidden = false,
+  favoritesOnly = false,
 ) {
   const server = plugins
     .filter((plugin) => builtin || plugin.source.type !== "builtin")
@@ -86,9 +138,19 @@ export function format(
     .filter((plugin, index, all) => all.findIndex((candidate) => candidate.target === plugin.target) === index)
     .map((plugin) => ({ id: "-", version: plugin.version ?? "-", target: plugin.target }))
   const rows = [...server, ...targets]
-    .toSorted((a, b) => a.id.localeCompare(b.id) || a.target.localeCompare(b.target))
+    .filter(
+      (item) =>
+        (showHidden || preferences.get(item.target) !== "hidden") &&
+        (!favoritesOnly || preferences.get(item.target) === "favorite"),
+    )
+    .toSorted(
+      (a, b) =>
+        Number(preferences.get(b.target) === "favorite") - Number(preferences.get(a.target) === "favorite") ||
+        a.id.localeCompare(b.id) ||
+        a.target.localeCompare(b.target),
+    )
     .map((item) => [
-      item.id,
+      preferences.has(item.target) ? "[" + preferences.get(item.target) + "] " + item.id : item.id,
       /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(item.version) ? item.version.slice(0, 7) : item.version,
       item.target,
     ])
