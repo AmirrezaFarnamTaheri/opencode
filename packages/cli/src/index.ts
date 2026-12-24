@@ -87,6 +87,8 @@ const Handlers = Runtime.handlers(Commands, {
     remove: () => import("./commands/handlers/plugin/remove"),
   },
   models: () => import("./commands/handlers/models"),
+  "skill-review": () => import("./commands/handlers/skill-review"),
+  "dependency-map": () => import("./commands/handlers/dependency-map"),
   "project-notes": () => import("./commands/handlers/project-notes"),
   stats: () => import("./commands/handlers/stats"),
   mini: () => import("./commands/handlers/mini"),

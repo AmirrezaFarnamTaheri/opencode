@@ -12,7 +12,7 @@ Target: OpenCode dev `e6a12c267125`.
 | 01  | Route preview                 | Run --preview reports requested and inherited choices. Server-resolved defaults and desktop override review remain open. |
 | 02  | Scope and change preview      | Run --preview lists directory and attachments. A consolidated change preview remains open. |
 | 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Retry reasons remain open. |
-| 04  | Failed-step recovery          | Session execution restart exists. Exact-step recovery and duplicate-side-effect handling remain open.                                                                                                                                   |
+| 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Tool-level deduplication remains open. |
 | 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
 | 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. In-flight reservations remain open. |
 | 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop parity remains open. |
@@ -20,14 +20,14 @@ Target: OpenCode dev `e6a12c267125`.
 | 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. Interactive recovery remains open. |
 | 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. The CLI can list, edit, share, withdraw and forget notes. |
 | 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Interactive recall inspection remains open.                                                                                 |
-| 12  | Tool readiness                | Core tool registry and MCP modules are the owners. A consolidated readiness and cleanup view remains open.                                                                                                                              |
+| 12  | Tool readiness                | Readiness reports MCP states and user skills. Automatic cleanup remains open. |
 | 13  | Permission grants             | Server can limit saved approval age per project. Per-action expiry and external effect receipts remain open. |
-| 14  | Market review                 | OpenCode plugin catalog and lifecycle own installation. Staged upgrade review, translation and rollback need separate parity checks.                                                                                                    |
-| 15  | Routine reliability           | OpenCode has core automation and jobs. Exposure of missed runs and manual recovery remains open.                                                                                                                                        |
+| 14  | Market review                 | Skill review stages and rolls back user SKILL.md revisions. Multi-file packages and translated market listings remain open. |
+| 15  | Routine reliability           | Readiness shows overdue and skipped routines and offers explicit manual dispatch for active idle routines. |
 | 16  | Branch comparison and resume  | Session export --compare reports baseline differences. Safe branch resume remains open. |
-| 17  | Reviewed workflows            | Custom commands and automation are extension points. Persisted approved steps and invalidation on draft changes remain open.                                                                                                            |
+| 17  | Reviewed workflows            | Workflow digests bind ordered prompts and the requested route. Local journals prevent repeat claims. Desktop editing remains open. |
 | 18  | Diagnostics                   | Session inspect --sanitize omits identifiers. Desktop receipt export omits names, paths and transcript content. |
-| 19  | Code navigation               | Native search and reference tools cover discovery. A dependency map remains open.                                                                                                                                                       |
+| 19  | Code navigation               | Dependency map follows local JavaScript and TypeScript imports. Other language analyzers remain open. |
 | 20  | Performance trends            | CLI and desktop measure overlapping tool time. CLI compares per-tool durations and failures between sessions. |
 | 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. Offline web citations and evidence browsing remain open. |
 
@@ -176,3 +176,20 @@ the failed attempt's digest for recovery and the new digest for approval.
 Recovery starts at the unconfirmed step in the same idle session. It can repeat
 effects from that step. A crash that left only a started record requires manual
 inspection and cannot be retried by this command.
+
+## Reviewing local skills
+
+Use `opencode skill-review NAME --from FILE` to print the installed and proposed
+user skill manifests. Append `--approve DIGEST` after reviewing the change.
+The result includes the previous revision. Restore it by reviewing
+`opencode skill-review NAME --rollback REVISION` and approving the new digest.
+Only the named skill's SKILL.md changes. Scripts and auxiliary files stay in place.
+Review the full manifest for instructions you trust before applying it.
+
+## Dependency map
+
+Run `opencode dependency-map src/index.ts` from the directory you want to scan.
+The JSON lists JavaScript and TypeScript runtime imports without executing them.
+The resolver follows common relative paths, labels package imports as external,
+and marks missing or out-of-tree relative imports unresolved. It does not interpret
+custom bundler aliases. Each scan is limited to 2,000 files and 32 MiB.

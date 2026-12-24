@@ -372,6 +372,19 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "List all available models",
       globalFlags: ServerFlags,
     }),
+    Spec.make("skill-review", {
+      description: "Review, update or restore an installed user SKILL.md",
+      params: {
+        name: Argument.String("name"),
+        from: Flag.String("from").pipe(Flag.withDescription("Path to proposed SKILL.md"), Flag.optional),
+        rollback: Flag.String("rollback").pipe(Flag.withDescription("Saved revision to restore"), Flag.optional),
+        approve: Flag.String("approve").pipe(Flag.withDescription("Apply this exact reviewed change"), Flag.optional),
+      },
+    }),
+    Spec.make("dependency-map", {
+      description: "Map local JS and TS imports without executing the project",
+      params: { entry: Argument.String("entry") },
+    }),
     Spec.make("project-notes", {
       description: "List, edit, share or withdraw local project notes",
       params: {
