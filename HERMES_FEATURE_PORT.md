@@ -143,3 +143,13 @@ unlimited. Zero or invalid values block these requests. A reached threshold
 stops new requests. This is not a billing cap. Concurrent requests can finish
 after the check, unpriced work may record zero cost, and deleting sessions
 removes their recorded cost from the tree.
+
+## Readiness and routine recovery
+
+Run `opencode readiness` in the project directory to list MCP connection states,
+skills and routine outcomes, including late, skipped and failed runs. Overdue
+time measures how long an active idle routine has been due. Add `--sanitize`
+to omit names and IDs. Neither mode includes prompts, commands or output.
+Use `opencode readiness --run-routine ID` to explicitly start an active idle
+routine in this directory. This can repeat side effects. Check readiness again
+for the final outcome when the server reports a running job.

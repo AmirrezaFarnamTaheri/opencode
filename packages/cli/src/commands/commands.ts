@@ -263,6 +263,20 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       globalFlags: ServerFlags,
       params: LoginParams,
     }),
+    Spec.make("readiness", {
+      globalFlags: ServerFlags,
+      description: "Report MCP status, installed skills and scheduled work in this directory",
+      params: {
+        sanitize: Flag.Boolean("sanitize").pipe(
+          Flag.withDescription("Omit names and identifiers"),
+          Flag.withDefault(false),
+        ),
+        runRoutine: Flag.String("run-routine").pipe(
+          Flag.withDescription("Run one active automation now by ID"),
+          Flag.optional,
+        ),
+      },
+    }),
     Spec.make("mcp", {
       description: "Manage MCP (Model Context Protocol) servers",
       commands: [
