@@ -335,14 +335,15 @@ Verification does not follow paths in the snapshot or authenticate metadata.
 
 ## Google Antigravity and Orchestrator
 
-In desktop Providers, open Google and choose Google · Antigravity. The Google
-group also contains the Gemini API key and Google AI Ultra sign-in.
+Desktop Providers lists Google · Antigravity, Google AI Ultra plan, and Gemini
+API key as separate connections. Choose Google · Antigravity for the CLI sign-in.
 After connecting, use the account menu on the Antigravity provider row to add,
 select, rename or remove an account. OpenCode
 uses the installed Antigravity CLI, its own Google sign-in, and its ACP model
-catalog. The first connection uses the primary CLI account. Adding another
-account uses a separate CLI home. Shared Google sessions cannot be registered
-as additional accounts. The Google AI Ultra connection still uses Google's
+catalog. When the browser shows the Antigravity authorization code, paste it
+into the OpenCode connection dialog. Each new sign-in uses an isolated CLI
+home. Existing primary CLI references remain usable. Shared Google sessions
+cannot be registered as additional accounts. The Google AI Ultra connection still uses Google's
 separate plan eligibility check.
 
 OpenCode uses the standard account picker and opt-in provider pool. ACP checks

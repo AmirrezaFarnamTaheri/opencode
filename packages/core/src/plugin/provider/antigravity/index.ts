@@ -1,6 +1,7 @@
 import type { LanguageModelV3, LanguageModelV3CallOptions, LanguageModelV3StreamPart } from "@ai-sdk/provider"
 import { define } from "@opencode/plugin/effect/plugin"
-import { Effect, Option, Semaphore } from "effect"
+import { Effect, Option } from "effect"
+import { Credential } from "../../../credential.js"
 import { Environment } from "../../../environment/index.js"
 import { Integration } from "../../../integration.js"
 import { Model } from "../../../model.js"
@@ -13,7 +14,7 @@ import { discover, login, session } from "./runtime.js"
 const id = Provider.ID.make("antigravity-acp")
 const integrationID = Integration.ID.make(id)
 const pkg = "@opencode/antigravity-acp"
-const lock = Semaphore.makeUnsafe(1)
+const methodID = Integration.MethodID.make("agy")
 
 export function families(ids: string[]) {
   const groups = new Map<string, string[]>()
@@ -102,28 +103,42 @@ export const make = (runtime = { which: () => which("agy"), login, discover }) =
       const binary = runtime.which()
       if (!binary) return
       const integrations = yield* Integration.Service
-      const connect = lock.withPermit(
-        Effect.gen(function* () {
-          const current = yield* integrations.get(integrationID)
-          return yield* Effect.tryPromise({
-            try: (signal) => runtime.login(binary, !!current?.connections.length, signal),
-            catch: (cause) => cause,
-          })
-        }),
-      )
       yield* integrations.transform((editor) => {
         editor.update(integrationID, (item) => {
           item.name = "Google · Antigravity"
         })
         editor.method.update({
           integrationID,
-          method: {
-            type: "command",
-            id: Integration.MethodID.make("agy"),
-            label: "Sign in with Google (Antigravity)",
-            command: ["agy", "login"],
-          },
-          run: connect,
+          method: { type: "oauth", id: methodID, label: "Sign in with Google (Antigravity)" },
+          label: (value) => (typeof value.metadata?.label === "string" ? value.metadata.label : undefined),
+          authorize: () =>
+            Effect.gen(function* () {
+              const attempt = yield* Effect.acquireRelease(
+                Effect.tryPromise({ try: (signal) => runtime.login(binary, signal), catch: (cause) => cause }),
+                (resource) => Effect.sync(resource.close),
+              )
+              return {
+                mode: "code" as const,
+                url: attempt.url,
+                instructions: "Open Google sign-in, then paste the code displayed by Antigravity into this field.",
+                callback: (code: string) =>
+                  Effect.tryPromise({
+                    try: async (signal) => {
+                      const ref = await attempt.complete(code, signal)
+                      // agy owns the Google credentials. OpenCode only stores the local account reference.
+                      return Credential.OAuth.make({
+                        type: "oauth",
+                        methodID,
+                        access: ref.key,
+                        refresh: "",
+                        expires: Number.MAX_SAFE_INTEGER,
+                        metadata: { label: ref.label },
+                      })
+                    },
+                    catch: (cause) => cause,
+                  }),
+              }
+            }),
         })
       })
       let ids: string[] = []
@@ -132,12 +147,17 @@ export const make = (runtime = { which: () => which("agy"), login, discover }) =
         const value = active
           ? yield* integrations.connection.resolve(active).pipe(Effect.orElseSucceed(() => undefined))
           : undefined
-        const next =
+        const reference =
           value?.type === "key"
-            ? yield* Effect.tryPromise((signal) => runtime.discover(binary, value.key, signal)).pipe(
-                Effect.orElseSucceed(() => []),
-              )
-            : []
+            ? value.key
+            : value?.type === "oauth" && value.methodID === methodID
+              ? value.access
+              : undefined
+        const next = reference
+          ? yield* Effect.tryPromise((signal) => runtime.discover(binary, reference, signal)).pipe(
+              Effect.orElseSucceed(() => []),
+            )
+          : []
         const latest = yield* integrations.connection.active(integrationID)
         if ((active?.type === "credential" ? active.id : null) !== (latest?.type === "credential" ? latest.id : null))
           return

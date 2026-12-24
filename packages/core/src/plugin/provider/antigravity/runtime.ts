@@ -66,28 +66,80 @@ async function isolated<T>(key: string, work: (cwd: string) => Promise<T>) {
   return work(cwd)
 }
 
-export async function login(binary: string, additional: boolean, signal: AbortSignal) {
-  const key = additional ? "agy-local-" + randomUUID() : primary
-  const { env, args } = await account(key, additional)
+export async function login(binary: string, signal: AbortSignal) {
+  const key = "agy-local-" + randomUUID()
+  await mkdir(Global.Path.data, { recursive: true, mode: 0o700 })
+  const { env } = await account(key, true)
   return isolated(key, async (cwd) => {
-    const options = { env, cwd, signal, windowsHide: true, timeout: 10000 }
-    const status = () => exec(binary, ["login", "--status"], options).catch(() => undefined)
-    let info = additional ? undefined : await status()
-    if (!info) {
-      await exec(binary, additional ? [...args, "--login"] : ["login"], { ...options, timeout: 240000 }).catch(() => {
-        throw new Error("Antigravity sign-in did not finish. Complete Google authorization in the browser.")
-      })
-      await account(key)
-      info = await status()
-      if (!info) throw new Error("Antigravity could not confirm the signed-in account")
+    const child = spawn(binary, ["login", "--no-browser"], {
+      cwd,
+      env,
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+    })
+    const exit = new Promise<number | null>((resolve) => {
+      child.once("error", () => resolve(null))
+      child.once("close", resolve)
+    })
+    child.stdin.on("error", () => {})
+    const close = () => {
+      if (child.exitCode === null && child.signalCode === null) child.kill()
     }
-    const match = /Signed in as ([^@\s]+)@([\w.-]+)/i.exec(info.stdout + info.stderr)
-    const label = match
-      ? match[1] + (match[2].toLowerCase() === "gmail.com" ? "" : "@" + match[2])
-      : additional
-        ? "Google · " + key.slice(-6)
-        : "Default CLI account"
-    return { key, label }
+    const url = await new Promise<string>((resolve, reject) => {
+      let output = ""
+      const onData = (chunk: Buffer) => {
+        output = (output + chunk.toString("utf8")).slice(-32768)
+        const candidate = output.match(/https:\/\/accounts\.google\.com\/[^\s]+(?=\s)/)?.[0]
+        if (candidate) resolve(candidate)
+      }
+      const abort = () => reject(new Error("Antigravity sign-in cancelled"))
+      child.stdout.on("data", onData)
+      child.stderr.on("data", onData)
+      const timer = setTimeout(() => reject(new Error("Antigravity did not return a Google sign-in URL")), 10000)
+      signal.addEventListener("abort", abort, { once: true })
+      if (signal.aborted) abort()
+      void exit.then(() => reject(new Error("Antigravity exited before returning a Google sign-in URL")))
+      void exit.then(() => {
+        clearTimeout(timer)
+        signal.removeEventListener("abort", abort)
+      })
+    }).catch((error) => {
+      close()
+      throw error
+    })
+    return {
+      url,
+      close,
+      async complete(code: string, completionSignal: AbortSignal) {
+        const input = code.trim()
+        if (!input || input.length > 4096 || /[\r\n\0]/.test(input))
+          throw new Error("Paste the authorization code from Google")
+        completionSignal.addEventListener("abort", close, { once: true })
+        if (completionSignal.aborted) close()
+        try {
+          child.stdin.end(input + "\n")
+          if ((await exit) !== 0)
+            throw new Error("Antigravity rejected the code. Start sign-in again and paste the new code.")
+          await account(key)
+          const status = await exec(binary, ["login", "--status"], {
+            cwd,
+            env,
+            signal: completionSignal,
+            windowsHide: true,
+            timeout: 10000,
+          }).catch(() => {
+            throw new Error("Antigravity could not confirm the signed-in account")
+          })
+          const match = /Signed in as ([^@\s]+)@([\w.-]+)/i.exec(status.stdout + status.stderr)
+          const label = match
+            ? match[1] + (match[2].toLowerCase() === "gmail.com" ? "" : "@" + match[2])
+            : "Google · " + key.slice(-6)
+          return { key, label }
+        } finally {
+          completionSignal.removeEventListener("abort", close)
+        }
+      },
+    }
   })
 }
 

@@ -35,24 +35,32 @@ it.live("uses the native Google account lifecycle and refreshes the picker after
   Effect.gen(function* () {
     const integrations = yield* Integration.Service
     const host = yield* PluginHost.make(yield* Plugin.Service, "test")
+    let started = 0
     const plugin = make({
       which: () => "agy",
-      login: async (_, extra) => ({
-        key: extra ? "agy-local-second" : "agy-local-primary",
-        label: extra ? "Second" : "First",
-      }),
+      login: async () => {
+        const second = started++ > 0
+        return {
+          url: "https://accounts.google.com/test",
+          close: () => {},
+          complete: async (code) => {
+            if (code !== "fixture-code") throw new Error("Wrong code")
+            return { key: second ? "agy-local-second" : "agy-local-primary", label: second ? "Second" : "First" }
+          },
+        }
+      },
       discover: async (_, key) => (key === "agy-local-primary" ? ["neon-high", "neon-low"] : ["helium"]),
     })
     yield* plugin.effect(host)
     const models = yield* Model.Service
     for (const name of ["neon", "helium"]) {
-      const attempt = yield* integrations.command.connect({ integrationID, methodID: Integration.MethodID.make("agy") })
-      const status = yield* integrations.command
-        .status({ integrationID, attemptID: attempt.attemptID })
-        .pipe(
-          Effect.repeat({ until: (x) => x.status !== "pending", schedule: Schedule.spaced("5 millis"), times: 100 }),
-        )
-      expect(status.status).toBe("complete")
+      const attempt = yield* integrations.oauth.connect({ integrationID, methodID: Integration.MethodID.make("agy") })
+      expect(attempt.mode).toBe("code")
+      const withoutCode = yield* integrations.oauth
+        .complete({ integrationID, attemptID: attempt.attemptID })
+        .pipe(Effect.flip)
+      expect(withoutCode).toBeInstanceOf(Integration.CodeRequiredError)
+      yield* integrations.oauth.complete({ integrationID, attemptID: attempt.attemptID, code: "fixture-code" })
       const model = yield* models
         .get(Provider.ID.make(integrationID), Model.ID.make(name))
         .pipe(Effect.repeat({ until: Boolean, schedule: Schedule.spaced("5 millis"), times: 100 }))

@@ -317,19 +317,24 @@ test("search matches integrations by ID as well as name", async () => {
   const frame = fixture.app.captureCharFrame()
   expect(frame).toContain("Gemini API key")
   expect(frame).toContain("Google AI Ultra plan")
+  expect(frame).toContain("Google · Antigravity")
 })
 
-test.each(["agy", "anti", "antigravity"])("search matches Google AI Ultra plan for %s", async (query) => {
-  await using fixture = await renderMenu()
-  await fixture.app.waitForFrame(
-    (frame) => frame.includes("OpenAI") && fixture.app.renderer.currentFocusedRenderable instanceof InputRenderable,
-  )
+test.each(["agy", "anti", "antigravity"])(
+  "search matches Antigravity without listing the Ultra plan for %s",
+  async (query) => {
+    await using fixture = await renderMenu()
+    await fixture.app.waitForFrame(
+      (frame) => frame.includes("OpenAI") && fixture.app.renderer.currentFocusedRenderable instanceof InputRenderable,
+    )
 
-  await fixture.app.mockInput.typeText(query)
-  const frame = await fixture.app.waitForFrame((frame) => !frame.includes("OpenAI"))
-  expect(frame).toContain("Google AI Ultra plan")
-  expect(frame).not.toContain("Gemini API key")
-})
+    await fixture.app.mockInput.typeText(query)
+    const frame = await fixture.app.waitForFrame((frame) => !frame.includes("OpenAI"))
+    expect(frame).toContain("Google · Antigravity")
+    expect(frame).not.toContain("Google AI Ultra plan")
+    expect(frame).not.toContain("Gemini API key")
+  },
+)
 
 test("search for gemini lists Gemini API key before Google AI Ultra plan", async () => {
   await using fixture = await renderMenu()
@@ -401,6 +406,14 @@ async function renderMenu(integrationID?: string) {
           connections: [{ type: "credential", id: "cred_claude", label: "Claude Agent", method: "external" }],
         },
         { id: "google", name: "Gemini API key", methods: [{ type: "key", label: "Gemini API key" }], connections: [] },
+        {
+          id: "antigravity-acp",
+          name: "Google · Antigravity",
+          methods: [
+            { type: "oauth", id: "agy", label: "Sign in with Google (Antigravity)" },
+          ],
+          connections: [],
+        },
         {
           id: "google-ai-plan",
           name: "Google AI Ultra plan",
