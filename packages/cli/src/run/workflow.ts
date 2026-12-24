@@ -48,7 +48,7 @@ export async function review(input: RunCommandInput, file: string) {
       "Workflows require a fresh session without additional prompts, attachments, worktrees or automatic approvals",
     )
   if (!input.model || !input.agent) throw new Error("Specify --model and --agent to review the workflow route")
-  const text = await readFile(file, "utf8")
+  const text = input.workflowSteps ?? (await readFile(file, "utf8"))
   const steps: unknown = JSON.parse(text)
   if (
     !Array.isArray(steps) ||

@@ -6,6 +6,7 @@ import { Flock } from "@opencode/util/flock"
 import { Global } from "@opencode/util/global"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
+import { reviewPackage } from "../../run/skill-package"
 import { errorMessage } from "../../util/error"
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex")
@@ -41,6 +42,10 @@ export default Runtime.handler(Commands.commands["skill-review"], (input) =>
         Effect.tryPromise(async () => {
           for (const folder of [root, dir])
             if (!(await lstat(folder)).isDirectory()) throw new Error("Refusing linked skill directory")
+          if (input.package) {
+            const result = await reviewPackage(dir, source, rollback, approval)
+            return process.stdout.write(JSON.stringify(result) + "\n")
+          }
           const before = await manifest(target)
           const after = await manifest(source ?? path.join(history, rollback + ".md"))
           const current = hash(before),

@@ -47,6 +47,8 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
             queued: inbox.length,
             outcome: info.outcome,
             cost: info.cost,
+            budget: usage?.budget,
+            savedApprovalPolicy: input.sanitize ? undefined : usage?.savedApprovalPolicy,
             context:
               usage && window
                 ? {
@@ -79,6 +81,7 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
         const compact =
           input.compactIfNeeded &&
           target.context?.atTrigger === true &&
+          !target.budget?.blocked &&
           !active[root.id] &&
           !target.approvals &&
           !target.queued

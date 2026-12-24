@@ -13,6 +13,8 @@ import { Effect, Option, Schema } from "effect"
 import { CodeModeCatalog } from "../codemode/catalog.js"
 import { CodeModeInstructions } from "../codemode/instructions.js"
 import { Config } from "../config.js"
+import { MaxAge, ActionAges } from "../permission/saved.js"
+import * as Budget from "./budget.js"
 import { DatabaseBatch } from "../database/batch.js"
 import { Database } from "../database/database.js"
 import { Instructions } from "../instructions/index.js"
@@ -946,6 +948,11 @@ export const get = Effect.fn("SessionContextUsage.get")(function* (
     throughSeq: p.throughSeq,
     compacted: p.compactionCount > 0,
     compactionCount: p.compactionCount,
+    savedApprovalPolicy: {
+      globalMs: (yield* MaxAge) ?? null,
+      actionMs: Object.fromEntries(yield* ActionAges),
+    },
+    budget: yield* Budget.status((yield* Database.Service).db, input.sessionID),
     estimatedTotal: attr.estimatedTotal,
     window,
     cache: attr.cache,

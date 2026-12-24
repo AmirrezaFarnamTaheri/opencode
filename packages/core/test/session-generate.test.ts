@@ -467,7 +467,9 @@ it.effect("holds budget for overlapping work and releases it after failure", () 
     const { db, session } = yield* setup
     const reserve = <A, E, R>(work: Effect.Effect<A, E, R>) =>
       Budget.withReservation(db, session.id, work, Effect.fail("denied"))
+    expect(yield* reserve(Budget.status(db, session.id))).toMatchObject({ reserved: 0.75, blocked: true })
     const failed = yield* reserve(reserve(Effect.void)).pipe(Effect.flip)
+    expect(yield* Budget.status(db, session.id)).toMatchObject({ reserved: 0, blocked: false })
     expect(failed).toBe("denied")
     expect(yield* reserve(Effect.succeed("admitted"))).toBe("admitted")
   }).pipe(

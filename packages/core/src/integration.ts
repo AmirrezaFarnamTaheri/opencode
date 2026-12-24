@@ -112,6 +112,7 @@ export interface ExternalImplementation {
 export interface CommandImplementation {
   readonly integrationID: ID
   readonly method: CommandMethod
+  readonly run?: Effect.Effect<{ key: string; label?: string }, unknown>
 }
 
 export interface EnvImplementation {
@@ -167,6 +168,7 @@ export type Ref = Integration.Ref
 type Entry = {
   ref: Types.DeepMutable<Ref>
   methods: Method[]
+  commands: Map<MethodID, NonNullable<CommandImplementation["run"]>>
   implementations: Map<MethodID, OAuthImplementation>
 }
 
@@ -337,6 +339,7 @@ const layer = Layer.effect(
           const current = editor.integrations.get(id) ?? {
             ref: { id, name: id },
             methods: [],
+            commands: new Map(),
             implementations: new Map(),
           }
           if (!editor.integrations.has(id)) editor.integrations.set(id, current)
@@ -360,6 +363,10 @@ const layer = Layer.effect(
               if (index === -1 && options?.first) current.methods.unshift(implementation.method)
               else if (index === -1) current.methods.push(implementation.method)
               else current.methods[index] = implementation.method
+              if (implementation.method.type === "command") {
+                current.commands.delete(implementation.method.id)
+                if ("run" in implementation && implementation.run) current.commands.set(implementation.method.id, implementation.run)
+              }
               if ("authorize" in implementation) {
                 current.implementations.set(implementation.method.id, implementation)
               }
@@ -369,6 +376,7 @@ const layer = Layer.effect(
               if (!current) return
               const index = current.methods.findIndex((candidate) => sameMethod(candidate, method))
               if (index !== -1) current.methods.splice(index, 1)
+              if (method.type === "command") current.commands.delete(method.id)
               if (method.type === "oauth") current.implementations.delete(method.id)
             },
           },
@@ -593,13 +601,13 @@ const layer = Layer.effect(
       }).pipe(Effect.ensuring(close(attempt.scope)))
     }, Effect.uninterruptible)
 
-    const settleCommand = Effect.fnUntraced(function* (attemptID: AttemptID, exit: Exit.Exit<string, unknown>) {
+    const settleCommand = Effect.fnUntraced(function* (attemptID: AttemptID, exit: Exit.Exit<{key:string;label?:string}, unknown>) {
       const attempt = yield* claim(commandAttempts, attemptID, exit)
       if (!attempt || Exit.isFailure(exit)) return
       const persistence = yield* createCredential({
         integrationID: attempt.integrationID,
-        label: attempt.label,
-        value: Credential.Key.make({ type: "key", key: exit.value }),
+        label: attempt.label ?? exit.value.label,
+        value: Credential.Key.make({ type: "key", key: exit.value.key }),
       }).pipe(Effect.asVoid, Effect.exit)
       yield* record(commandAttempts, attemptID, attempt, persistence)
       yield* close(attempt.scope)
@@ -761,6 +769,8 @@ const layer = Layer.effect(
       wakeCommand()
 
       yield* Effect.gen(function* () {
+        const run = state.get().integrations.get(input.integrationID)?.commands.get(input.methodID)
+        if (run) return yield* run
         const handle = yield* processes.spawn(
           ChildProcess.make(method.command[0], method.command.slice(1), {
             extendEnv: true,
@@ -787,7 +797,7 @@ const layer = Layer.effect(
         }
         const credential = (yield* Fiber.join(stdout)).buffer.toString("utf8").trim()
         if (!credential) return yield* Effect.fail(new Error("Authentication command returned no credential"))
-        return credential
+        return {key:credential}
       }).pipe(
         Scope.provide(attemptScope),
         Effect.exit,

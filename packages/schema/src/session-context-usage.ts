@@ -147,6 +147,17 @@ export const Info = Schema.Struct({
   throughSeq: NonNegativeInt,
   compacted: Schema.Boolean,
   compactionCount: NonNegativeInt,
+  savedApprovalPolicy: Schema.Struct({
+    globalMs: Schema.NullOr(NonNegativeInt),
+    actionMs: Schema.Record(Schema.String, NonNegativeInt),
+  }).pipe(optional),
+  budget: Schema.Struct({
+    limit: Schema.Number,
+    recorded: Schema.Number,
+    reserved: Schema.Number,
+    estimate: Schema.NullOr(Schema.Number),
+    blocked: Schema.Boolean,
+  }).pipe(optional),
   estimatedTotal: NonNegativeInt,
   window: Window,
   cache: Cache,

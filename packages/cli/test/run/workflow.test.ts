@@ -74,8 +74,7 @@ test("review binds a workflow to its steps, runs in order and prevents duplicate
         "build",
         "--model",
         "test/model",
-        "--workflow",
-        file,
+        ...(args.includes("--workflow-steps") ? [] : ["--workflow", file]),
         ...args,
       ],
       {
@@ -97,6 +96,9 @@ test("review binds a workflow to its steps, runs in order and prevents duplicate
   const preview = await run("--preview")
   expect(preview.code, preview.err).toBe(0)
   const { digest } = JSON.parse(preview.out)
+  const inline = await run("--preview", "--directory", process.cwd(), "--workflow-steps", '["first","second"]')
+  expect(inline.code, inline.err).toBe(0)
+  expect(JSON.parse(inline.out).digest).toBe(digest)
   await Bun.write(file, '["modified"]')
   expect((await run("--approve-workflow", digest)).code).toBe(1)
   expect(prompts).toEqual([])

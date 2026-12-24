@@ -3397,6 +3397,14 @@ export type SessionContextUsageInfo = {
   throughSeq: number
   compacted: boolean
   compactionCount: number
+  savedApprovalPolicy?: { globalMs: number | null; actionMs: { [x: string]: number } }
+  budget?: {
+    limit: number | "Infinity" | "-Infinity" | "NaN"
+    recorded: number | "Infinity" | "-Infinity" | "NaN"
+    reserved: number | "Infinity" | "-Infinity" | "NaN"
+    estimate: number | "Infinity" | "-Infinity" | "NaN" | null
+    blocked: boolean
+  }
   estimatedTotal: number
   window: SessionContextUsageWindow
   cache: SessionContextUsageCache

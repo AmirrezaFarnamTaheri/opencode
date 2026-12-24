@@ -29,6 +29,7 @@ const list = Effect.fn("cli.auth.list")(function* (input) {
       .filter((integration) => integration.connections.length || integration.experimental?.status)
       .map((integration) => ({
         id: input.sanitize ? undefined : integration.id,
+        pool: input.sanitize ? undefined : integration.metadata?.accountPool,
         status: integration.experimental?.status?.status ?? integration.connections[0]?.status?.status ?? "configured",
         connections: integration.connections.map((connection, index) => ({
           selected: index === 0,

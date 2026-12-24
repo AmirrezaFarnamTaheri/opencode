@@ -32,7 +32,7 @@ const POPULAR: [&str; 10] = ["opencode-go", "opencode", "google-ai-plan", "opena
 /// Claude Agent is its own provider, but people look for a Claude plan under Anthropic, so the
 /// lists of providers to connect show it there (`providers/catalog/order.ts` `listedUnder`,
 /// `opencode#70138`).
-const LISTED_UNDER: [(&str, &str); 1] = [("claude-agent", "anthropic")];
+const LISTED_UNDER: [(&str, &str); 2] = [("claude-agent", "anthropic"), ("antigravity-acp", "google-ai-plan")];
 
 pub(crate) fn listed_under(id: &str) -> Option<&'static str> {
     LISTED_UNDER.iter().find(|(child, _)| *child == id).map(|(_, parent)| *parent)
@@ -40,7 +40,7 @@ pub(crate) fn listed_under(id: &str) -> Option<&'static str> {
 
 /// Extra search terms for providers people look up by a related product name, without changing
 /// the displayed label.
-const SEARCH_TERMS: [(&str, &[&str]); 1] = [("google-ai-plan", &["antigravity", "agy", "gemini", "ultra"])];
+const SEARCH_TERMS: [(&str, &[&str]); 2] = [("google-ai-plan", &["gemini", "ultra"]), ("antigravity-acp", &["agy", "antigravity"])];
 
 fn search_terms(id: &str) -> &'static [&'static str] {
     SEARCH_TERMS.iter().find(|(provider, _)| *provider == id).map_or(&[], |(_, terms)| *terms)
@@ -116,7 +116,10 @@ pub fn groups(host: &dyn ConnectHost) -> Vec<(&'static str, Vec<Row>)> {
             let of = members(&i.id);
             let direct = query.is_empty() || of.iter().any(|m| fold.contains(&format!("{} {}", m.id, m.name), query));
             let via_term = !direct && of.iter().any(|m| search_terms(&m.id).iter().any(|term| fold.contains(term, query)));
-            (direct || via_term).then(|| (row_of(i, i.name.clone(), &of.iter().flat_map(|m| m.connections.iter()).collect::<Vec<_>>()), via_term))
+            let name = if i.id == "google-ai-plan" && of.iter().any(|m| m.id == "antigravity-acp") {
+                "Google".to_owned()
+            } else { i.name.clone() };
+            (direct || via_term).then(|| (row_of(i, name, &of.iter().flat_map(|m| m.connections.iter()).collect::<Vec<_>>()), via_term))
         })
         .collect();
     let (mut connected_rows, rest): (Vec<_>, Vec<_>) = rows.into_iter().partition(|(r, _)| r.account.is_some());

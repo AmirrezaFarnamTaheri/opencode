@@ -42,7 +42,20 @@ const balance = Effect.fnUntraced(function* (db: Database.Interface["db"], id: S
   const ids = row ? (JSON.parse(row.ids) as string[]) : []
   const active = reservations.get(db)
   const reserved = ids.reduce((total, key) => total + (active?.get(key) ?? 0), 0)
-  return { limit, spent: ids.length && row ? row.spent + reserved : Infinity }
+  return { limit, reserved, recorded: row?.spent ?? 0, spent: ids.length && row ? row.spent + reserved : Infinity }
+})
+
+export const status = Effect.fnUntraced(function* (db: Database.Interface["db"], id: SessionSchema.ID) {
+  const available = yield* balance(db, id)
+  if (!available) return
+  const estimate = yield* Reservation
+  return {
+    limit: available.limit,
+    recorded: available.recorded,
+    reserved: available.reserved,
+    estimate: Number.isFinite(estimate) ? estimate : null,
+    blocked: available.spent >= available.limit || available.spent + estimate > available.limit,
+  }
 })
 
 export function withReservation<A, E, R, B, F, S>(
@@ -62,7 +75,7 @@ export function withReservation<A, E, R, B, F, S>(
             if (available.spent >= available.limit || available.spent + amount > available.limit)
               return "denied" as const
             if (amount === 0) return "unlimited" as const
-          const active = reservations.get(db) ?? new Map<string, number>()
+            const active = reservations.get(db) ?? new Map<string, number>()
             reservations.set(db, active)
             active.set(id, (active.get(id) ?? 0) + amount)
             return "reserved" as const

@@ -416,6 +416,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Review, update or restore an installed user SKILL.md",
       params: {
         name: Argument.String("name"),
+        package: Flag.Boolean("package").pipe(Flag.withDefault(false)),
         from: Flag.String("from").pipe(Flag.withDescription("Path to proposed SKILL.md"), Flag.optional),
         rollback: Flag.String("rollback").pipe(Flag.withDescription("Saved revision to restore"), Flag.optional),
         approve: Flag.String("approve").pipe(Flag.withDescription("Apply this exact reviewed change"), Flag.optional),
@@ -515,6 +516,8 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
       params: {
+        directory: Flag.String("directory").pipe(Flag.optional),
+        workflowSteps: Flag.String("workflow-steps").pipe(Flag.optional),
         expectHead: Flag.String("expect-head").pipe(
           Flag.withDescription("Require this full Git commit in the current local checkout"),
           Flag.optional,

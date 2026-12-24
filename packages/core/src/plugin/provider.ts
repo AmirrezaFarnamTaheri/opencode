@@ -17,6 +17,7 @@ import { DatabricksPlugin } from "./provider/databricks.js"
 import { DigitalOceanPlugin } from "./provider/digitalocean.js"
 import { GithubCopilotPlugin } from "./provider/github-copilot.js"
 import { GitLabPlugin } from "./provider/gitlab.js"
+import { AntigravityPlugin } from "./provider/antigravity/index.js"
 import { GoogleAIPlanPlugin } from "./provider/google-ai-plan.js"
 import { GoogleVertexPlugin } from "./provider/google-vertex.js"
 import { KongPlugin } from "./provider/kong.js"
@@ -51,6 +52,7 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   GithubCopilotPlugin,
   GitLabPlugin,
   GoogleAIPlanPlugin,
+  AntigravityPlugin,
   GoogleVertexPlugin,
   KiloPlugin,
   KongPlugin,

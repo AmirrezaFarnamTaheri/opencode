@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 // Writes crates/plugin/src/script/opencode-plugin.d.ts: the ambient declaration of `opencode:plugin`.
 // Emits only the contract definitions (crates/plugin-abi/schema/v2.json) and HTTP API schemas (openapi.json)
 // reachable from the script plugin surface; `Setup`, `Read`, `Host` and `View` match crates/plugin/src/bindings.rs.
@@ -32,7 +33,7 @@ type Operation = {
   reply: "json" | "data" | "empty" | "binary" | "sse"
 }
 
-const root = new URL("../..", import.meta.url).pathname
+const root = fileURLToPath(new URL("../..", import.meta.url))
 const schema = (await Bun.file(`${root}crates/plugin-abi/schema/v2.json`).json()) as {
   $defs: Record<string, Schema>
   "x-abi": { major: number; minor: number }

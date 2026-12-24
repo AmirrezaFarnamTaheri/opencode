@@ -22,6 +22,7 @@ export type RunCommandInput = {
   preview?: boolean
   expectHead?: string
   expectDirectory?: string
+  workflowSteps?: string
   workflow?: string
   recoverWorkflow?: string
   approveWorkflow?: string
@@ -73,16 +74,19 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.expectHead !== undefined && input.worktree !== undefined) fail("--expect-head cannot guard a new worktree")
   if (input.expectDirectory !== undefined && input.worktree !== undefined)
     fail("--expect-directory cannot guard a newly created worktree")
-  if ((input.approveWorkflow !== undefined || input.recoverWorkflow !== undefined) && input.workflow === undefined)
+  if (input.workflowSteps !== undefined && input.workflow !== undefined) fail("Choose a workflow file or inline steps")
+  const workflow = input.workflow ?? input.workflowSteps
+  if ((input.approveWorkflow !== undefined || input.recoverWorkflow !== undefined) && workflow === undefined)
     fail("Workflow approval and recovery require --workflow")
-  if (input.workflow !== undefined) {
+  if (workflow !== undefined) {
     checkDirectory(input, directory)
-    const draft = await review(input, input.workflow)
+    const draft = await review(input, workflow)
     if (input.preview) {
       process.stdout.write(JSON.stringify(draft, null, 2) + "\n")
       return
     }
     return executeReviewed(draft, input.approveWorkflow, signal, async (message, session) => {
+      checkDirectory(input, directory)
       if (draft.recovery && session === draft.recovery.session) {
         const endpoint = input.server.endpoint
         const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
@@ -121,6 +125,8 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
           )
           .catch(() => undefined)
     const report = {
+      modelSource: input.model ? "override" : session?.model ? "session" : defaults?.data ? "server" : "unresolved",
+      agentSource: input.agent ? "override" : session?.agent ? "session" : "server default",
       defaultModel: defaults?.data ? { providerID: defaults.data.providerID, id: defaults.data.id } : undefined,
       action: input.fork ? "fork" : session ? "resume" : "create",
       session: session?.id ?? input.session,
@@ -250,7 +256,13 @@ function checkout() {
   )
     ?.split("\0")
     .filter(Boolean)
-  return { head, branch: git("symbolic-ref", "--short", "HEAD"), count: files?.length, changes: files?.slice(0, 100) }
+  return {
+    head,
+    branch: git("symbolic-ref", "--short", "HEAD"),
+    count: files?.length,
+    truncated: files ? files.length > 100 : undefined,
+    changes: files?.slice(0, 100),
+  }
 }
 
 function checkDirectory(input: RunCommandInput, actual: string) {

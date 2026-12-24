@@ -3157,6 +3157,24 @@ pub struct ExperimentalSessionContextUsageInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionContextUsageInfoSavedApprovalPolicy {
+    #[serde(rename = "globalMs", default)]
+    pub global_ms: Option<i64>,
+    #[serde(rename = "actionMs")]
+    pub action_ms: IndexMap<String, i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionContextUsageInfoBudget {
+    pub limit: SessionMessageShellExit,
+    pub recorded: SessionMessageShellExit,
+    pub reserved: SessionMessageShellExit,
+    #[serde(default)]
+    pub estimate: Option<SessionMessageShellExit>,
+    pub blocked: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct SessionContextUsageWindow {
     pub measured: i64,
     pub limit: i64,
@@ -3332,6 +3350,10 @@ pub struct SessionContextUsageInfo {
     pub compacted: bool,
     #[serde(rename = "compactionCount")]
     pub compaction_count: i64,
+    #[serde(rename = "savedApprovalPolicy", default, skip_serializing_if = "Option::is_none")]
+    pub saved_approval_policy: Option<SessionContextUsageInfoSavedApprovalPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<SessionContextUsageInfoBudget>,
     #[serde(rename = "estimatedTotal")]
     pub estimated_total: i64,
     pub window: SessionContextUsageWindow,
