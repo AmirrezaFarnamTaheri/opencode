@@ -20,6 +20,7 @@ export default Runtime.handler(Commands.commands.run, (input) =>
         {
           server,
           message: [...input.message],
+          preview: input.preview,
           continue: input.continue,
           session: Option.getOrUndefined(input.session),
           fork: input.fork,

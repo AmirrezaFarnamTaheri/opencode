@@ -95,7 +95,7 @@ export function parseSessionTargetModel(value?: string): ModelRef | undefined {
   return { providerID: model.providerID, id: model.id, variant: model.variant }
 }
 
-async function selectSession(input: {
+export async function selectSession(input: {
   client: OpenCodeClient
   location?: { directory?: string }
   continue?: boolean

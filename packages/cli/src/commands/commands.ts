@@ -193,6 +193,14 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         Spec.make("list", {
           description: "list integrations and credentials",
           params: {
+            health: Flag.Boolean("health").pipe(
+              Flag.withDescription("Report active connections, authentication issues and workspace allowance as JSON"),
+              Flag.withDefault(false),
+            ),
+            sanitize: Flag.Boolean("sanitize").pipe(
+              Flag.withDescription("Show anonymous connection diagnostics and omit workspace identifiers"),
+              Flag.withDefault(false),
+            ),
             format: Flag.Literals("format", ["default", "json"]).pipe(
               Flag.withDescription("Output format"),
               Flag.withDefault("default"),
@@ -436,6 +444,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
       params: {
+        preview: Flag.Boolean("preview").pipe(
+          Flag.withDescription("Show the requested route and scope without creating a session or submitting a prompt"),
+          Flag.withDefault(false),
+        ),
         message: Argument.String("message").pipe(
           Argument.withDescription("Message to send"),
           Argument.variadic({ min: 0 }),

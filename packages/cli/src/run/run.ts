@@ -7,7 +7,7 @@ import { open } from "node:fs/promises"
 import path from "node:path"
 import { readStdin, readStdinIfReady } from "../util/io"
 import { ServerConnection } from "../services/server-connection"
-import { createWorktreeLocation, parseSessionTargetModel, resolveSessionTarget } from "../session-target"
+import { createWorktreeLocation, parseSessionTargetModel, resolveSessionTarget, selectSession } from "../session-target"
 import { toolInlineInfo } from "@opencode/tui/mini/tool"
 import { runNonInteractivePrompt } from "./noninteractive"
 import { UI } from "./ui"
@@ -16,6 +16,7 @@ import { errorMessage } from "../util/error"
 
 export type RunCommandInput = {
   server: ServerConnection.Resolved
+  preview?: boolean
   message: string[]
   continue?: boolean
   session?: string
@@ -61,6 +62,32 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.worktree !== undefined && (input.continue || input.session))
     fail("--worktree starts a new session and cannot be combined with --continue or --session")
   const directory = process.cwd()
+  if (input.preview) {
+    const endpoint = input.server.endpoint
+    const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
+    const { session } = await selectSession({
+      client,
+      location: { directory },
+      session: input.session,
+      continue: input.continue,
+      signal,
+    })
+    if (input.fork && !session) fail("Session not found")
+    const report = {
+      action: input.fork ? "fork" : session ? "resume" : "create",
+      session: session?.id ?? input.session,
+      directory: session?.location.directory ?? directory,
+      worktree: input.worktree,
+      model: parseSessionTargetModel(input.model) ?? session?.model ?? null,
+      agent: input.agent ?? session?.agent ?? null,
+      autoApprove: Boolean(input.auto),
+      attachments: input.file.map((file) => path.resolve(directory, file)),
+      previousOutcome: session?.outcome,
+      previousCost: session?.cost,
+    }
+    process.stdout.write(JSON.stringify(report, null, 2) + "\n")
+    return
+  }
   const argument = input.message.join(" ") || undefined
   // With a message argument, stdin is extra context: a shell pipe is read in full, but the open, silent
   // stdin that spawn's default stdio gives a child must not hold the run.

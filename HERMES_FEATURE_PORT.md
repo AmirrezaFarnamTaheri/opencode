@@ -90,3 +90,16 @@ omit routes, paths and individual calls. Busy time measures the union of
 recorded execution intervals. Cumulative time counts concurrent work separately.
 The receipt describes recorded activity. A successful tool call alone cannot
 establish that a verification target passed.
+
+## Before a run
+
+Use `opencode run --preview` with the usual session, fork, agent, model and
+attachment flags. The JSON shows the requested route, inherited choices and
+source directory. A null agent or model defers selection to the server.
+Preview leaves worktree creation, attachment reads and prompt submission to the run.
+
+Use `opencode auth list --health` for selected connections, sign-in issues and
+workspace allowances. Configured credentials have not undergone a live provider
+probe. The workspace budget applies to the reported workspace. Use
+`opencode auth list --sanitize` to omit integration IDs, credential labels,
+account IDs and the workspace name.
