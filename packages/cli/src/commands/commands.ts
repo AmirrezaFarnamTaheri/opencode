@@ -601,6 +601,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           description: "Inspect delegated sessions, active work, pending approvals, inbox and context pressure",
           params: {
             sessionID: Argument.String("sessionID"),
+            retries: Flag.Boolean("retries").pipe(
+              Flag.withDescription("Include the most recent recorded retry for each session"),
+              Flag.withDefault(false),
+            ),
             compactIfNeeded: Flag.Boolean("compact-if-needed").pipe(
               Flag.withDescription("Request compaction of an idle root at its context trigger (may incur model costs)"),
               Flag.withDefault(false),

@@ -22,6 +22,11 @@ test("inspect follows child pages, reports waits and omits private data", async 
           cursor: { next: first ? "next" : null },
         })
       }
+      if (path.endsWith("/export")) {
+        return Response.json({
+          data: { messages: [{ type: "assistant", retry: { attempt: 2, at: 100, error: "secret" } }] },
+        })
+      }
       if (path.endsWith("/context/usage"))
         return Response.json({
           data: {
@@ -44,6 +49,7 @@ test("inspect follows child pages, reports waits and omits private data", async 
       "ses_root",
       "--compact-if-needed",
       "--sanitize",
+      "--retries",
       "--server",
       server.url.href,
     ],
@@ -63,6 +69,7 @@ test("inspect follows child pages, reports waits and omits private data", async 
   expect(report.sessions).toHaveLength(2)
   expect(report.sessions[1]).toMatchObject({
     parent: 0,
+    retry: { attempt: 2, at: 100 },
     approvals: 1,
     queued: 1,
     running: true,

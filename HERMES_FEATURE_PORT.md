@@ -11,13 +11,13 @@ Target: OpenCode dev `07c65373387c`.
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 01  | Route preview                 | Run --preview reports requested and inherited choices. Server-resolved defaults and desktop override review remain open. |
 | 02  | Scope and change preview      | Run --preview lists directory and attachments. Local Git previews include branch, commit and up to 100 changed paths. |
-| 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Retry reasons remain open. |
+| 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Use --retries for the latest recorded retry attempt and error. |
 | 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Opt-in MCP write claims reject repeated call identities. |
 | 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
 | 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. In-flight reservations remain open. |
 | 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop parity remains open. |
 | 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. CLI --require-tool checks the final matching call. |
-| 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. Interactive recovery remains open. |
+| 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. CLI --compact-if-needed requests compaction for an idle root at the threshold. |
 | 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. The CLI can list, edit, share, withdraw and forget notes. |
 | 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Project notes recall exposes matches and provenance.                                                                                 |
 | 12  | Tool readiness                | Readiness reports MCP states and user skills. Automatic cleanup remains open. |
