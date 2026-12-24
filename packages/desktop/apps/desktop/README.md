@@ -11,21 +11,20 @@ If Zig reports `LibCStdLibHeaderNotFound` with Visual Studio Build Tools and
 the Windows SDK installed, start an x64 Visual Studio developer shell. On
 machines whose Build Tools installation lacks the metadata Zig searches, its
 legacy discovery path can point directly at the installed headers and libraries.
-Run these commands in PowerShell from `packages/desktop`.
+Run the helper from `packages/desktop` in the developer shell.
 
 ```powershell
-$legacy = Join-Path $env:TEMP ("opencode-zig-vs-" + [guid]::NewGuid().ToString("N"))
-$msvc = $env:VCToolsInstallDir
-New-Item -ItemType Directory -Force -Path "$legacy\VC\lib", "$legacy\Common7\Tools" | Out-Null
-New-Item -ItemType Junction -Path "$legacy\VC\lib\amd64" -Target (Join-Path $msvc "lib\x64") | Out-Null
-New-Item -ItemType Junction -Path "$legacy\VC\include" -Target (Join-Path $msvc "include") | Out-Null
-$env:VS140COMNTOOLS = "$legacy\Common7\Tools"
-cargo build --locked -p opencode-desktop
+pwsh -File scripts/build-windows-x64.ps1
 ```
 
-This environment variable applies to the current shell. Ghostty's standalone
-C translator uses native discovery even when Zig's compiler is configured with
-`ZIG_LIBC`.
+The helper temporarily points Zig at the installed MSVC toolchain and removes
+the junctions on exit. Ghostty's standalone C translator uses native discovery
+even when Zig's compiler is configured with `ZIG_LIBC`.
+
+If a Windows accessibility client triggers the pinned Rune revision's
+`walk_cached sticky_nodes` debug assertion in the Export menu, pass
+`-RuneAccessibilityWorkaround` to the helper. This uses release assertion
+behavior for `rune-runtime-a11y` only. The underlying Rune issue remains open.
 
 ## Shared parts
 
