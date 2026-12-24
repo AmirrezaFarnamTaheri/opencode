@@ -20,9 +20,12 @@ $bunCandidates = @(
     (Join-Path $env:USERPROFILE '.bun/bin/bun.exe')
     (Join-Path $repoRoot 'node_modules/bun/bin/bun.exe')
 )
-$npmCache = if ($env:npm_config_cache) { $env:npm_config_cache } else { Join-Path $env:LOCALAPPDATA 'npm-cache' }
-$bunCandidates += Get-ChildItem -LiteralPath (Join-Path $npmCache '_npx') -Directory -ErrorAction SilentlyContinue |
-    ForEach-Object { Join-Path $_.FullName 'node_modules/bun/bin/bun.exe' }
+$npmCaches = @($env:npm_config_cache, (Join-Path $env:LOCALAPPDATA 'npm-cache')) |
+    Where-Object { $_ } | Select-Object -Unique
+foreach ($cache in $npmCaches) {
+    $bunCandidates += Get-ChildItem -LiteralPath (Join-Path $cache '_npx') -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'node_modules/bun/bin/bun.exe' }
+}
 $bun = $bunCandidates | Where-Object {
     (Test-Path -LiteralPath $_ -PathType Leaf) -and ((& $_ --version) -eq $requiredBun)
 } | Select-Object -First 1
