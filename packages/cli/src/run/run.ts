@@ -1,3 +1,4 @@
+import { review, executeReviewed } from "./workflow"
 import { Service, type Endpoint } from "@opencode/client/effect/service"
 import { OpenCode, type SessionMessageAssistantTool } from "@opencode/client/promise"
 import { FSUtil } from "@opencode/util/fs-util"
@@ -17,6 +18,9 @@ import { errorMessage } from "../util/error"
 export type RunCommandInput = {
   server: ServerConnection.Resolved
   preview?: boolean
+  workflow?: string
+  recoverWorkflow?: string
+  approveWorkflow?: string
   message: string[]
   continue?: boolean
   session?: string
@@ -62,6 +66,30 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.worktree !== undefined && (input.continue || input.session))
     fail("--worktree starts a new session and cannot be combined with --continue or --session")
   const directory = process.cwd()
+  if ((input.approveWorkflow !== undefined || input.recoverWorkflow !== undefined) && input.workflow === undefined)
+    fail("Workflow approval and recovery require --workflow")
+  if (input.workflow !== undefined) {
+    const draft = await review(input, input.workflow)
+    if (input.preview) {
+      process.stdout.write(JSON.stringify(draft, null, 2) + "\n")
+      return
+    }
+    if (draft.recovery) {
+      const endpoint = input.server.endpoint
+      const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
+      const sessionID = draft.recovery.session
+      const session = await client.session.get({ sessionID }, { signal })
+      if (
+        session.location.directory !== directory ||
+        (await client.session.active({ signal }))[sessionID] ||
+        (await client.session.inbox.list({ sessionID }, { signal })).length
+      )
+        fail("Recovery requires an idle session in the reviewed directory with an empty inbox")
+    }
+    return executeReviewed(draft, input.approveWorkflow, signal, (message, session) =>
+      execute({ ...input, session }, { directory, message, files: [] }, input.server.endpoint, signal),
+    )
+  }
   if (input.preview) {
     const endpoint = input.server.endpoint
     const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
@@ -170,6 +198,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     renderTool: (part) => renderTool(part, target.location.directory),
     renderToolError: (part) => renderToolError(part, target.location.directory),
   }).catch((error) => reportRunError(input, errorMessage(error), target.session.id))
+  return target.session.id
 }
 
 export function mergeInput(message: string | undefined, piped: string | undefined) {

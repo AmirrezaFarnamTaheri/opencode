@@ -153,3 +153,26 @@ to omit names and IDs. Neither mode includes prompts, commands or output.
 Use `opencode readiness --run-routine ID` to explicitly start an active idle
 routine in this directory. This can repeat side effects. Check readiness again
 for the final outcome when the server reports a running job.
+
+## Reviewed workflows
+
+Save an ordered JSON array of prompts in `steps.json`. Review the complete
+plan before approving it. For example, use the same agent and model for both
+commands and substitute the digest printed by the preview.
+
+```sh
+opencode run --workflow steps.json --agent build --model provider/model --preview
+opencode run --workflow steps.json --agent build --model provider/model --approve-workflow DIGEST
+```
+
+Approval covers the prompt sequence, requested route, directory, server target,
+title and archival choice. It does not grant tool permissions. Each digest can
+be claimed once per local state directory. Receipts under `workflow-receipts`
+record step indices and session IDs without prompt text.
+
+If a step ends unconfirmed, check its session for external effects first.
+Add `--recover-workflow DIGEST` to the preview and execution commands, using
+the failed attempt's digest for recovery and the new digest for approval.
+Recovery starts at the unconfirmed step in the same idle session. It can repeat
+effects from that step. A crash that left only a started record requires manual
+inspection and cannot be retried by this command.

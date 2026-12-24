@@ -458,6 +458,18 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
       params: {
+        workflow: Flag.String("workflow").pipe(
+          Flag.withDescription("Read ordered prompts from a JSON array"),
+          Flag.optional,
+        ),
+        recoverWorkflow: Flag.String("recover-workflow").pipe(
+          Flag.withDescription("Retry the first unconfirmed step from a prior workflow receipt digest"),
+          Flag.optional,
+        ),
+        approveWorkflow: Flag.String("approve-workflow").pipe(
+          Flag.withDescription("Run the reviewed workflow once with its preview digest"),
+          Flag.optional,
+        ),
         preview: Flag.Boolean("preview").pipe(
           Flag.withDescription("Show the requested route and scope without creating a session or submitting a prompt"),
           Flag.withDefault(false),
