@@ -140,6 +140,9 @@ pub fn local_server_disabled() -> bool {
     if no_local_server_override() {
         return true;
     }
+    if cli_flag("--local-server") {
+        return false;
+    }
     #[cfg(not(target_arch = "wasm32"))]
     init_boot_marker();
     LOCAL_SERVER_DISABLED_SETTING.load(std::sync::atomic::Ordering::Acquire)

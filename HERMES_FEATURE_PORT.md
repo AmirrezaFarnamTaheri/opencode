@@ -295,3 +295,11 @@ Set OPENCODE_SESSION_REQUEST_RESERVE_USD alongside the tree budget to reserve a
 fixed estimate for active model work in this server process. The estimate can
 include model retries. Actual billed usage can exceed the estimate. Separate
 server processes do not share these reservations.
+
+## Windows development launch
+
+After building OpenCode Dev, run packages/desktop/scripts/launch-windows-dev.ps1.
+The launcher points Desktop at the checkout CLI. Desktop starts or discovers
+its managed local service and handles the connection. The launch uses
+--local-server to enable that service for the current process. Explicit
+--server and --no-local-server options retain precedence.
