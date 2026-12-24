@@ -13,6 +13,7 @@ use crate::Line;
 
 pub type ExportTarget = (ServerKey, String);
 
+pub const EXPORT_RECEIPT: &str = "export:receipt";
 pub const EXPORT_JSON: &str = "export:json";
 pub const EXPORT_MARKDOWN: &str = "export:markdown";
 
@@ -20,13 +21,14 @@ pub const EXPORT_MARKDOWN: &str = "export:markdown";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportFormat {
     Json,
+    Receipt,
     Markdown,
 }
 
 impl ExportFormat {
     fn ext(self) -> &'static str {
         match self {
-            Self::Json => "json",
+            Self::Json | Self::Receipt => "json",
             Self::Markdown => "md",
         }
     }
@@ -34,7 +36,7 @@ impl ExportFormat {
     #[cfg(not(target_arch = "wasm32"))]
     fn filter_name(self) -> &'static str {
         match self {
-            Self::Json => "JSON",
+            Self::Json | Self::Receipt => "JSON",
             Self::Markdown => "Markdown",
         }
     }
@@ -42,7 +44,7 @@ impl ExportFormat {
     #[cfg(target_arch = "wasm32")]
     fn mime(self) -> &'static str {
         match self {
-            Self::Json => "application/json",
+            Self::Json | Self::Receipt => "application/json",
             Self::Markdown => "text/markdown;charset=utf-8",
         }
     }
@@ -53,6 +55,7 @@ pub fn submenu(enabled: bool) -> Line {
     let sub = Menu::new(t!("common.export"))
         .min_width(164.0)
         .item(popup::Item::new(EXPORT_JSON, t!("rune.session.exportJson")).enabled(enabled))
+        .item(popup::Item::new(EXPORT_RECEIPT, t!("rune.session.exportReceipt")).enabled(enabled))
         .item(popup::Item::new(EXPORT_MARKDOWN, t!("rune.session.exportMarkdown")).enabled(enabled));
     Line::Sub { id: "export-menu".into(), title: t!("common.export").into(), enabled, menu: sub }
 }
@@ -60,6 +63,7 @@ pub fn submenu(enabled: bool) -> Line {
 /// Maps an export menu action id to its format; `None` for any other menu item.
 pub fn format(id: &str) -> Option<ExportFormat> {
     match id {
+        EXPORT_RECEIPT => Some(ExportFormat::Receipt),
         EXPORT_JSON => Some(ExportFormat::Json),
         EXPORT_MARKDOWN => Some(ExportFormat::Markdown),
         _ => None,
@@ -151,6 +155,10 @@ pub fn export_session_as(host: &mut dyn SessionMenuHost, server: &ServerKey, id:
     if let Err(e) = opencode_kit::async_task::spawn_async("session-export", async move {
         let result = match format {
             ExportFormat::Json => client.export_session(&job.1).await,
+            ExportFormat::Receipt => client.export_payload(&job.1).await.map(|(info, messages)| {
+                let name = "session-receipt.json".to_owned();
+                (name, render_receipt(&info, &messages))
+            }),
             ExportFormat::Markdown => client.export_payload(&job.1).await.map(|(info, messages)| {
                 (opencode_kit::client::export_filename_with_ext(&info, &job.1, format.ext()), crate::markdown::render(&info, &messages))
             }),
@@ -220,4 +228,44 @@ fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: 
         Ok(_) => saved(host, &target, &name),
         Err(e) => failed(host, &target, e),
     }
+}
+
+fn render_receipt(info: &serde_json::Value, messages: &[serde_json::Value]) -> String {
+    let steps: Vec<_> = messages.iter().filter(|message| message["type"] == "assistant").collect();
+    let mut succeeded = 0;
+    let mut failed = 0;
+    let mut unfinished = 0;
+    let mut intervals = Vec::new();
+    for step in &steps {
+        for part in step["content"].as_array().into_iter().flatten().filter(|part| part["type"] == "tool") {
+            match part["state"]["status"].as_str() {
+                Some("completed") => succeeded += 1,
+                Some("error") => failed += 1,
+                Some("streaming" | "running") => unfinished += 1,
+                _ => continue,
+            }
+            if let (Some(start), Some(end)) = (part["time"]["ran"].as_u64(), part["time"]["completed"].as_u64())
+                && end >= start {
+                intervals.push((start, end));
+            }
+        }
+    }
+    intervals.sort_unstable();
+    let (mut busy, mut cumulative, mut until) = (0, 0, 0);
+    for &(start, end) in &intervals {
+        cumulative += end - start;
+        busy += end.saturating_sub(start.max(until));
+        until = until.max(end);
+    }
+    let report = serde_json::json!({
+        "outcome": info["outcome"].as_str().unwrap_or("unknown"),
+        "cost": info["cost"],
+        "tokens": info["tokens"],
+        "steps": steps.len(),
+        "tools": {
+            "succeeded": succeeded, "failed": failed, "unfinished": unfinished,
+            "timedCalls": intervals.len(), "busyMs": busy, "cumulativeMs": cumulative,
+        },
+    });
+    format!("{report:#}\n")
 }

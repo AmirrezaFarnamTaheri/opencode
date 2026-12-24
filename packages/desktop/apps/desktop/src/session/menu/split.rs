@@ -54,6 +54,7 @@ pub(super) static SESSION_MENU_SPLIT: Slot<SessionMenuSplit> = Slot::new_untrack
 #[derive(Clone, Copy)]
 pub(super) enum ExportFormat {
     Json,
+    Receipt,
     Markdown,
 }
 
@@ -160,6 +161,7 @@ fn build_module() -> SessionMenuModule {
                 server,
                 id,
                 match format {
+                    ExportFormat::Receipt => opencode_feature_session_menu::export::ExportFormat::Receipt,
                     ExportFormat::Json => opencode_feature_session_menu::export::ExportFormat::Json,
                     ExportFormat::Markdown => opencode_feature_session_menu::export::ExportFormat::Markdown,
                 },
@@ -298,6 +300,7 @@ pub(super) fn run(s: &mut App, t: &Target, id: &str, tx: &mut Tx) {
             "delete" => lazy::request_delete_modal(s, &t.server, &t.id, Some(tx)),
             "rename" => lazy::request_begin_rename(s, t.clone(), Some(tx)),
             "regenerate-title" => lazy::request_regenerate_title(s, &t.server, &t.id, Some(tx)),
+            "export:receipt" => lazy::request_export(s, &t.server, &t.id, ExportFormat::Receipt, Some(tx)),
             "export:json" => lazy::request_export(s, &t.server, &t.id, ExportFormat::Json, Some(tx)),
             "export:markdown" => lazy::request_export(s, &t.server, &t.id, ExportFormat::Markdown, Some(tx)),
             _ => lazy::request_run(s, t.clone(), id, tx),

@@ -266,6 +266,7 @@ pub mod export {
         let sub = Menu::new(opencode_i18n::t!("common.export"))
             .min_width(164.0)
             .item(popup::Item::new("export:json", opencode_i18n::t!("rune.session.exportJson")).enabled(enabled))
+            .item(popup::Item::new("export:receipt", opencode_i18n::t!("rune.session.exportReceipt")).enabled(enabled))
             .item(popup::Item::new("export:markdown", opencode_i18n::t!("rune.session.exportMarkdown")).enabled(enabled));
         Line::Sub { id: "export-menu".into(), title: opencode_i18n::t!("common.export").into(), enabled, menu: sub }
     }
