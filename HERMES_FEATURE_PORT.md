@@ -193,3 +193,11 @@ The JSON lists JavaScript and TypeScript runtime imports without executing them.
 The resolver follows common relative paths, labels package imports as external,
 and marks missing or out-of-tree relative imports unresolved. It does not interpret
 custom bundler aliases. Each scan is limited to 2,000 files and 32 MiB.
+
+## Importing API keys
+
+Use `opencode auth import --keys-for INTEGRATION` with a comma or newline
+separated list on standard input. Pass a file path instead to read a local file.
+The command skips duplicate keys, preserves the active stored credential and
+assigns numbered labels. Integrations that require additional fields use
+`opencode auth login`. Import stores credentials on the selected server.

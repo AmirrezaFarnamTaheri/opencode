@@ -234,8 +234,12 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           },
         }),
         Spec.make("import", {
-          description: "import credentials exported by auth export",
+          description: "import credentials or a list of provider keys",
           params: {
+            keysFor: Flag.String("keys-for").pipe(
+              Flag.withDescription("Read comma or newline separated API keys for one integration from stdin or a file"),
+              Flag.optional,
+            ),
             file: Argument.String("file").pipe(
               Argument.withDescription("JSON file to import (reads stdin when omitted)"),
               Argument.optional,
