@@ -304,6 +304,51 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    ctx.AddCommand({
+        id: "marketplace",
+        title: "Browse MCP and plugin marketplace",
+        section: "general",
+        requiresSession: true,
+        enabled: () => ofProject(Sessions.Routed()) && Servers.Endpoint()?.sameMachine === true,
+        run: async () => {
+            const directory = resolveDirectory(Sessions.Routed()?.directory);
+            if (!directory) return null;
+            const Dialog = ctx.GetService("Dialog");
+            const Process = ctx.GetService("Process");
+            const file = await Dialog.PromptAsync({
+                title: "Open marketplace catalog",
+                placeholder: "Path to catalog JSON or agent MCP configuration",
+            });
+            if (!file?.trim()) return null;
+            const run = (action) => Process.RunAsync({
+                program: "opencode",
+                cwd: directory,
+                args: ["marketplace", action[0], ...action.slice(1), file.trim()],
+                timeout: 120,
+            });
+            try {
+                const catalog = await run(["--review"]);
+                if (!catalog.ok) throw new Error("Could not read the catalog. Check the file and OpenCode CLI version.");
+                const items = JSON.parse(catalog.stdout);
+                if (!items.length) throw new Error("The catalog has no connectors or plugins.");
+                const id = await Dialog.SelectAsync({
+                    title: "MCP and plugin marketplace",
+                    placeholder: "Search connectors and plugins",
+                    options: items.map((item) => ({ label: item.label, value: item.id })),
+                });
+                const selected = items.find((item) => item.id === id);
+                if (!selected) return null;
+                if (!await Dialog.ConfirmAsync({ title: "Trust and install " + selected.label, body: selected.detail })) return null;
+                const result = await run(["--install", selected.id]);
+                if (!result.ok) throw new Error("Installation failed. Check the catalog entry and project configuration.");
+                await Dialog.AlertAsync({ title: "Installed", body: selected.label });
+            } catch (error) {
+                await Dialog.AlertAsync({ title: "Marketplace", body: String(error.message || error) });
+            }
+            return null;
+        },
+    });
+
     // The popover: the Extensions card. Each row shows its list beside the card (`list`).
     ctx.AddPopover({
         id: "main",

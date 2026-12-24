@@ -1,5 +1,6 @@
 import { autocomplete, confirm, isCancel } from "@clack/prompts"
-import { Effect, Schema } from "effect"
+import { createHash } from "node:crypto"
+import { Effect, Option, Schema } from "effect"
 import { readFile } from "node:fs/promises"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
@@ -35,14 +36,33 @@ export default Runtime.handler(Commands.commands.marketplace, (input) =>
     const entries = [
       ...connectors.map((item) => ({
         label: "MCP · " + item.name,
-        value: () => installConnector(item.name, item.server),
+        detail: JSON.stringify(item.server),
+        value: (approved = false) => installConnector(item.name, item.server, approved),
       })),
       ...plugins.map((item) => ({
         label: "Plugin · " + item.name,
         hint: item.description,
-        value: () => installPlugin(item.package),
+        detail: item.package,
+        value: (approved = false) => installPlugin(item.package, approved),
       })),
     ]
+    const reviewed = entries.map((entry) => ({
+      ...entry,
+      id: createHash("sha256")
+        .update(JSON.stringify([entry.label, entry.detail]))
+        .digest("hex"),
+    }))
+    if (input.review) {
+      process.stdout.write(JSON.stringify(reviewed.map(({ id, label, detail }) => ({ id, label, detail }))) + "\n")
+      return
+    }
+    const selected = Option.getOrUndefined(input.install)
+    if (selected !== undefined) {
+      const entry = reviewed.find(({ id }) => id === selected)
+      if (!entry) throw new Error("Catalog entry changed or is missing. Review it again.")
+      await entry.value(true)
+      return
+    }
     if (input.list) {
       process.stdout.write(
         JSON.stringify(
@@ -55,12 +75,15 @@ export default Runtime.handler(Commands.commands.marketplace, (input) =>
     }
     if (!entries.length) throw new Error("No entries in catalog")
     if (!process.stdin.isTTY) throw new Error("Run in a terminal to select entries, or use --list")
-    const choice = await autocomplete({ message: "Browse marketplace", options: entries })
-    if (!isCancel(choice)) await choice()
+    const choice = await autocomplete({
+      message: "Browse marketplace",
+      options: reviewed.map((entry) => ({ label: entry.label, value: entry.id })),
+    })
+    if (!isCancel(choice)) await reviewed.find(({ id }) => id === choice)?.value()
   }),
 )
 
-async function installConnector(name: string, server: { url?: string; command?: string[] }) {
+async function installConnector(name: string, server: { url?: string; command?: string[] }, approved: boolean) {
   if (!/^[\w.-]+$/.test(name) || ["__proto__", "constructor", "prototype"].includes(name))
     throw new Error("Invalid connector name")
   const url = server.url && URL.parse(server.url)
@@ -80,19 +103,24 @@ async function installConnector(name: string, server: { url?: string; command?: 
   if (errors.length || !data || typeof data !== "object" || Array.isArray(data))
     throw new Error("Invalid OpenCode configuration")
   if (Object.hasOwn(data.mcp?.servers ?? {}, name)) throw new Error("Connector already exists")
-  const accepted = await confirm({
-    message: `Add ${name} to ${config}? ${url ? url.href : JSON.stringify(server.command)}`,
-    initialValue: false,
-  })
+  const accepted =
+    approved ||
+    (await confirm({
+      message: `Add ${name} to ${config}? ${url ? url.href : JSON.stringify(server.command)}`,
+      initialValue: false,
+    }))
   if (accepted === true) await write(config, name, server)
 }
 
-async function installPlugin(target: string) {
-  const accepted = await confirm({
-    message: `Install and trust plugin ${JSON.stringify(target)}?`,
-    initialValue: false,
-  })
+async function installPlugin(target: string, approved: boolean) {
+  const accepted =
+    approved ||
+    (await confirm({
+      message: `Install and trust plugin ${JSON.stringify(target)}?`,
+      initialValue: false,
+    }))
   if (accepted !== true) return
+  if (target.startsWith("-")) throw new Error("Invalid plugin package target")
   const { spawn } = await import("node:child_process")
   await new Promise<void>((resolve, reject) => {
     const prefix = process.execPath.endsWith("bun.exe") || process.execPath.endsWith("/bun") ? [process.argv[1]] : []

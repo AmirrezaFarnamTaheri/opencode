@@ -285,6 +285,8 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Browse a local MCP and plugin catalog or import another agent's MCP configuration",
       params: {
         file: Argument.String("file"),
+        review: Flag.Boolean("review").pipe(Flag.withDefault(false)),
+        install: Flag.String("install").pipe(Flag.optional),
         list: Flag.Boolean("list").pipe(Flag.withDefault(false)),
       },
     }),
