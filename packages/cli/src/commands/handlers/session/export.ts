@@ -79,7 +79,24 @@ export default Runtime.handler(
       }
       const exportData = (sessionID: string) =>
         Effect.tryPromise({
-          try: (signal) => client.experimental.session.export({ sessionID, sanitize: input.sanitize }, { signal }),
+          try: async (signal) => {
+            const data = await client.experimental.session.export({ sessionID, sanitize: input.sanitize }, { signal })
+            if (!input.receipt && required === undefined && baselineID === undefined) return data
+            const messages: (typeof data.messages)[number][] = []
+            const seen = new Set<string>()
+            let cursor: string | undefined
+            do {
+              const page = await client.message.list(
+                { sessionID, ...(cursor ? { cursor } : { order: "asc" as const }), limit: 200 },
+                { signal },
+              )
+              messages.push(...page.data)
+              cursor = page.cursor.next ?? undefined
+              if (cursor && seen.has(cursor)) throw new Error("Repeated history cursor")
+              if (cursor) seen.add(cursor)
+            } while (cursor)
+            return { ...data, messages }
+          },
           catch: (cause) => cause,
         })
       if (baselineID !== undefined) {
@@ -116,7 +133,7 @@ export default Runtime.handler(
     }).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
-          process.stderr.write(errorMessage(error) + EOL)
+          process.stderr.write((input.sanitize ? "Session export failed" : errorMessage(error)) + EOL)
           process.exitCode = 1
         }),
       ),

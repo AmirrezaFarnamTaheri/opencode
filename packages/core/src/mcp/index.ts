@@ -228,12 +228,16 @@ export interface Interface extends State.Transformable<Editor> {
    * window ends. Servers past their window never wait.
    */
   readonly awaitStartup: () => Effect.Effect<void>
-  readonly routeTool: (tool: Tool, ids: string[]) => Effect.Effect<ServerName | undefined>
+  readonly routeTool: (
+    tool: Tool,
+    ids: string[],
+  ) => Effect.Effect<{ server: ServerName; client: McpClient.Connection } | undefined>
   readonly callTool: (input: {
     readonly server: ServerName | string
     readonly name: string
     readonly args?: Record<string, unknown>
     readonly sessionID?: Session.ID
+    readonly pooledClient?: McpClient.Connection
   }) => Effect.Effect<ToolResult, NotFoundError | ToolCallError>
   readonly instructions: () => Effect.Effect<ServerInstructions[]>
   readonly prompts: () => Effect.Effect<Prompt[]>
@@ -1453,7 +1457,9 @@ export const layer = (options?: Options) =>
               )
                 return
               const candidate = entry.connection.tools?.find((item) => item.name === tool.name)
-              return isDeepStrictEqual(candidate, definition) ? name : undefined
+              return isDeepStrictEqual(candidate, definition)
+                ? { server: name, client: entry.connection.client }
+                : undefined
             })
           }),
         callTool: Effect.fn("MCP.callTool")(function* (input) {
@@ -1476,6 +1482,15 @@ export const layer = (options?: Options) =>
             )
           // An attached client owns the tools it lists, even when a configured server shares its name, and
           // owns its name outright when no configured server has it.
+          if (input.pooledClient) {
+            if (attached.has(server) || entries.get(server)?.connection.client !== input.pooledClient)
+              return yield* new ToolCallError({
+                server,
+                tool: input.name,
+                message: "Pooled connector changed before dispatch",
+              })
+            return yield* call(input.pooledClient).pipe(failed("server"))
+          }
           const client = attached.get(server)?.at(-1)
           if (client && (client.tools.some((tool) => tool.name === input.name) || !entries.has(server)))
             return yield* call(client.client).pipe(failed("client"))

@@ -304,14 +304,8 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
-    ctx.AddCommand({
-        id: "marketplace",
-        title: "Browse MCP and plugin marketplace",
-        section: "general",
-        requiresSession: true,
-        enabled: () => ofProject(Sessions.Routed()) && Servers.Endpoint()?.sameMachine === true,
-        run: async () => {
-            const directory = resolveDirectory(Sessions.Routed()?.directory);
+    async function browseMarketplace() {
+            const directory = Servers.Endpoint()?.sameMachine === true ? Sessions.Routed()?.directory : undefined;
             if (!directory) return null;
             const Dialog = ctx.GetService("Dialog");
             const Process = ctx.GetService("Process");
@@ -346,6 +340,27 @@ module.exports = plugin.defineWindow((ctx) => {
                 await Dialog.AlertAsync({ title: "Marketplace", body: String(error.message || error) });
             }
             return null;
+    }
+
+    ctx.AddCommand({
+        id: "marketplace",
+        title: "Browse MCP and plugin marketplace",
+        section: "general",
+        requiresSession: true,
+        enabled: () => ofProject(Sessions.Routed()) && Servers.Endpoint()?.sameMachine === true,
+        run: browseMarketplace,
+    });
+
+    ctx.AddSettingsPage({
+        id: "marketplace",
+        title: "Marketplace",
+        entries: [{ id: "marketplace", title: "Marketplace", keywords: "mcp plugins import catalog" }],
+        render: () => {
+            const ready = ofProject(Sessions.Routed()) && Servers.Endpoint()?.sameMachine === true;
+            return ui.col({ gap: 12 }, [
+                ui.text(ready ? "Browse a catalog of MCP connectors and plugins." : "Open a local project session to install entries."),
+                ui.button({ key: "marketplace-browse", text: "Browse catalog", disabled: !ready, onPress: browseMarketplace }),
+            ]);
         },
     });
 

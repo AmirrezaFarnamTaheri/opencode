@@ -15,7 +15,7 @@ test("maps cycles and missing imports without executing sources or following out
     path.join(dir.path, "entry.ts"),
     'import "./next.js"; import "./missing"; import "external"; throw new Error("never execute")',
   )
-  await Bun.write(path.join(dir.path, "next.ts"), 'import "./entry"; import "../outside"')
+  await Bun.write(path.join(dir.path, "next.ts"), 'import "./entry"; import "../outside"; require("./entry")')
   const cli = path.join(import.meta.dir, "..")
   const run = Bun.spawn(
     [
@@ -41,7 +41,7 @@ test("maps cycles and missing imports without executing sources or following out
   expect(code, err).toBe(0)
   const report = JSON.parse(out)
   expect(report.files).toEqual(["entry.ts", "next.ts"])
-  expect(report.edges).toHaveLength(5)
+  expect(report.edges).toHaveLength(6)
   expect(report.edges).toContainEqual(expect.objectContaining({ to: "../outside", resolution: "unresolved" }))
   expect(report.edges).toContainEqual(expect.objectContaining({ to: "external", resolution: "external" }))
 }, 20000)

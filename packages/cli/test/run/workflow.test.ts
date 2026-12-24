@@ -25,6 +25,8 @@ test("review binds a workflow to its steps, runs in order and prevents duplicate
           directory: process.cwd(),
           project: { id: "project", directory: process.cwd(), canonical: dir.path },
         })
+      if (p.endsWith("/fork")) return Response.json({ data: { ...session, id: "ses_fork" } })
+      if (p === "/api/session/ses_fork") return Response.json({ data: { ...session, id: "ses_fork" } })
       if (p === "/api/session" || p === "/api/session/ses_1") return Response.json({ data: session })
       if (p === "/api/event")
         return new Response(

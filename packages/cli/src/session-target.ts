@@ -42,7 +42,7 @@ export async function resolveSessionTarget(input: {
   prepare: SessionTargetPreparation
   signal?: AbortSignal
 }): Promise<SessionTarget> {
-  const selection = await selectSession(input)
+  const selection = await selectSession({ ...input, fork: false })
   const selected = selection.session
   const location =
     selection.location ??
@@ -59,8 +59,13 @@ export async function resolveSessionTarget(input: {
     agent: input.agent ?? selected?.agent,
     signal: input.signal,
   })
+  if (input.fork && !selected) throw new Error("Session not found")
   const session =
-    selected ??
+    (selected && input.fork
+      ? await input.client.session.fork({ sessionID: selected.id }, ...requestOptions(input.signal)).catch((error) => {
+          throw new SessionTargetMutationError(error)
+        })
+      : selected) ??
     (await input.client.session
       .create(
         {

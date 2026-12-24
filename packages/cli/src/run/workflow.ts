@@ -30,7 +30,7 @@ async function recoveryPoint(prior: string, original: string, count: number) {
     prior,
     index: Number(last.index),
     session: String(last.session),
-    warning: "Retrying may repeat external side effects. Check the original session first.",
+    warning: "Recovery forks the original session before retrying. Check for previous external side effects first.",
   }
 }
 

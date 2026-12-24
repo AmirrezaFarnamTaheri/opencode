@@ -118,13 +118,15 @@ export const layer = Layer.effect(
                       try: () => Pools.members(raw, "mcp:" + tool.server),
                       catch: () => new ToolFailure({ message: "Invalid OPENCODE_ACCOUNT_POOLS" }),
                     })
-                    const server = ids && !view ? yield* mcp.routeTool(tool, ids) : tool.server
-                    if (!server)
+                    const route = ids && !view ? yield* mcp.routeTool(tool, ids) : undefined
+                    const server = route?.server ?? tool.server
+                    if (ids && !view && !route)
                       return yield* new ToolFailure({ message: "No compatible connector in pool for " + tool.server })
                     if (server !== tool.server) yield* authorize(server)
                     const request = mcp
                       .callTool({
                         server,
+                        pooledClient: route?.client,
                         name: tool.name,
                         args: (input ?? {}) as Record<string, unknown>,
                         sessionID: context.sessionID,

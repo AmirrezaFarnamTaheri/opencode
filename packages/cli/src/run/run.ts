@@ -82,21 +82,19 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
       process.stdout.write(JSON.stringify(draft, null, 2) + "\n")
       return
     }
-    if (draft.recovery) {
-      const endpoint = input.server.endpoint
-      const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
-      const sessionID = draft.recovery.session
-      const session = await client.session.get({ sessionID }, { signal })
-      if (
-        session.location.directory !== directory ||
-        (await client.session.active({ signal }))[sessionID] ||
-        (await client.session.inbox.list({ sessionID }, { signal })).length
-      )
-        fail("Recovery requires an idle session in the reviewed directory with an empty inbox")
-    }
-    return executeReviewed(draft, input.approveWorkflow, signal, (message, session) =>
-      execute({ ...input, session }, { directory, message, files: [] }, input.server.endpoint, signal),
-    )
+    return executeReviewed(draft, input.approveWorkflow, signal, async (message, session) => {
+      if (draft.recovery && session === draft.recovery.session) {
+        const endpoint = input.server.endpoint
+        const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
+        const sessionID = draft.recovery.session
+        const session = await client.session.get({ sessionID }, { signal })
+        if (!sameDirectory(session.location.directory, directory))
+          fail("Recovery requires the original session in the reviewed directory")
+        const fork = await client.session.fork({ sessionID }, { signal })
+        return execute({ ...input, session: fork.id }, { directory, message, files: [] }, endpoint, signal)
+      }
+      return execute({ ...input, session }, { directory, message, files: [] }, input.server.endpoint, signal)
+    })
   }
   if (input.preview) {
     const endpoint = input.server.endpoint

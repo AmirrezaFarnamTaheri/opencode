@@ -603,6 +603,10 @@ export const layer = Layer.effect(
         catch: () => new Integration.AuthorizationError({ cause: new Error("Invalid OPENCODE_ACCOUNT_POOLS") }),
       })
       if (!ids) return yield* integrations.connection.active(id)
+      if (id === "github-copilot")
+        return yield* new Integration.AuthorizationError({
+          cause: new Error("Copilot account pooling requires credential-specific endpoints."),
+        })
       const info = yield* integrations.get(id)
       const selected = rotate(key, ids, (value) =>
         info?.connections.find(

@@ -69,6 +69,11 @@ test("session export reports overlapping tool time and omits sensitive details o
     port: 0,
     fetch(request) {
       const url = new URL(request.url)
+      if (url.pathname.endsWith("/message"))
+        return Response.json({
+          data: url.pathname.includes("/ses_baseline/") ? [] : data.messages,
+          cursor: { next: null },
+        })
       if (url.pathname.endsWith("/ses_baseline/export"))
         return Response.json({ data: { info: { ...data.info, cost: 0.25 }, messages: [] } })
       return Response.json({ data: url.pathname.endsWith("/export") ? data : { version: "local" } })

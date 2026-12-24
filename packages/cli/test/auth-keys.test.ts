@@ -41,6 +41,6 @@ test("key imports keep selection, skip duplicates and never echo secrets", async
   expect(await run("fixture-one,fixture-two\nfixture-one")).toBe(0)
   expect(await run("fixture-two,fixture-three,fixture-error")).toBe(1)
   expect(await run("fixture-two,fixture-three")).toBe(0)
-  expect(records.map((row) => row.activate)).toEqual([true, false, false])
+  expect(records.map((row) => row.activate)).toEqual([false, false, false])
   expect(records.map((row) => row.label)).toEqual(["Key 1", "Key 2", "Key 3"])
 }, 30000)

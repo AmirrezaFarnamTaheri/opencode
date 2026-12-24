@@ -622,7 +622,7 @@ export const layer = Layer.effect(
           }),
         )
 
-      const send = (request: LLMRequest) => {
+      const dispatch = (request: LLMRequest) => {
         if (ai.canCompact(request, { mechanism: "trigger" })) {
           return Effect.gen(function* () {
             const history = yield* SessionHistory.load(db, context.session.id, "local").pipe(Effect.orDie)
@@ -641,7 +641,16 @@ export const layer = Layer.effect(
         return unsupported(`Native compaction is not supported for ${request.model.provider}/${request.model.api.name}`)
       }
 
-      return yield* deliver(trigger, prepared, budget, send)
+      return yield* deliver(trigger, prepared, budget, (request) =>
+        Budget.withReservation(
+          db,
+          context.session.id,
+          Effect.gen(function* () {
+            return yield* dispatch(request)
+          }),
+          Effect.fail<Failure>({ error: Budget.failure }),
+        ),
+      )
     })
 
     /**

@@ -49,7 +49,7 @@ export default Runtime.handler(
                 integrationID: integration.id,
                 label,
                 value: { type: "key", key },
-                activate: existing.length === 0 && imported === 0,
+                activate: false,
               },
               { signal },
             ),

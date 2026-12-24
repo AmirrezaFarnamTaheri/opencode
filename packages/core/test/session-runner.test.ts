@@ -327,7 +327,9 @@ const transformTools = (registry: Tool.Interface, tools: Readonly<Record<string,
     Object.entries(tools).forEach(([name, tool]) => editor.add({ ...tool, name, options: options ?? tool.options })),
   )
 const layer = Layer.unwrap(
-  Effect.map(RunnerState, (state) => {
+  Effect.gen(function* () {
+    const state = yield* RunnerState
+    const globals = Layer.succeedContext(yield* Layer.build(tempGlobalLayer))
     const modelTransport = Layer.succeed(
       SessionModelTransport.Service,
       SessionModelTransport.Service.of({
@@ -497,6 +499,7 @@ const layer = Layer.unwrap(
       SessionModelTransport.node.replace(modelTransport),
     ]
     const runnerLayer = AppNodeBuilder.build(SessionRunnerLLM.node, [
+      Global.node.replace(globals),
       ...replacements,
       McpInstructions.node.replace(mcpInstructions),
     ])
@@ -586,7 +589,7 @@ const layer = Layer.unwrap(
       ]),
       [
         TestDatabase.replacement,
-        Global.node.replace(tempGlobalLayer),
+        Global.node.replace(globals),
         ...replacements,
         Bus.node.replace(Bus.configured({ persist: true })),
         LocationServiceMap.node.replace(promptLocationNode),
@@ -1101,10 +1104,9 @@ describe("SessionRunnerLLM", () => {
     s.requests.length = 0
     const item = yield* s.session.compact({ sessionID, delivery: "steer" })
     const runner = yield* SessionRunner.Service
-    yield* runner.drain({ sessionID, at: { _tag: "Fresh", forced: true } }).pipe(
-      Effect.provideService(Budget.Limit, 0),
-      Effect.exit,
-    )
+    yield* runner
+      .drain({ sessionID, at: { _tag: "Fresh", forced: true } })
+      .pipe(Effect.provideService(Budget.Limit, 0), Effect.exit)
     expect(s.requests).toHaveLength(0)
     expect((yield* s.messages).find((message) => message.id === item.id)).toMatchObject({
       type: "compaction",
@@ -4312,7 +4314,12 @@ describe("SessionRunnerLLM", () => {
     expect(JSON.stringify(s.requests[2].messages)).toContain("recovered-window")
     expect(JSON.stringify(s.requests[2].messages)).not.toContain('"encrypted":"native-window"')
     expect(yield* s.context).toMatchObject([
-      { type: "compaction", status: "completed", credentialID: s.credentialID, native: { messages: expect.any(Array) } },
+      {
+        type: "compaction",
+        status: "completed",
+        credentialID: s.credentialID,
+        native: { messages: expect.any(Array) },
+      },
       { type: "assistant" },
     ])
   })
@@ -5417,7 +5424,11 @@ describe("SessionRunnerLLM", () => {
   scenario("promotes queued input after continuation ends", function* (s) {
     yield* s.admit("Start working")
 
-    yield* s.llm.push(TestLLM.toolCall("call-echo", "echo", { text: "hello" }), TestLLM.text("Done", "done"), TestLLM.text("Done", "done"))
+    yield* s.llm.push(
+      TestLLM.toolCall("call-echo", "echo", { text: "hello" }),
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+    )
 
     const first = yield* s.resumePaused
     yield* s.session.prompt({
@@ -5634,7 +5645,12 @@ describe("SessionRunnerLLM", () => {
   scenario("promotes steers before the next queued input", function* (s) {
     yield* s.admit("Start working")
 
-    yield* s.llm.push(TestLLM.text("Done", "done"), TestLLM.text("Done", "done"), TestLLM.text("Done", "done"), TestLLM.text("Done", "done"))
+    yield* s.llm.push(
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+    )
     const firstStream = yield* s.llm.gate()
 
     const first = yield* s.resume.pipe(Effect.forkChild)
@@ -6527,10 +6543,7 @@ describe("SessionRunnerLLM", () => {
     const registry = yield* Tool.Service
     yield* transformTools(registry, { permissionfail: permissionFail }, { codemode: false })
     yield* s.admit("Reject permission")
-    yield* s.llm.push(
-      TestLLM.toolCall("call-permission", "permissionfail", {}),
-      TestLLM.text("Done", "done"),
-    )
+    yield* s.llm.push(TestLLM.toolCall("call-permission", "permissionfail", {}), TestLLM.text("Done", "done"))
 
     yield* s.resume
 
@@ -7712,7 +7725,14 @@ describe("SessionRunnerLLM", () => {
       })
       expect(yield* s.context).toMatchObject([
         { type: "user" },
-        Expected.assistant({ finish: "stop" }, kind === "reasoning" ? [Expected.reasoning("Thinking through the change")] : kind === "whitespace" ? [Expected.text("  \n\t ")] : []),
+        Expected.assistant(
+          { finish: "stop" },
+          kind === "reasoning"
+            ? [Expected.reasoning("Thinking through the change")]
+            : kind === "whitespace"
+              ? [Expected.text("  \n\t ")]
+              : [],
+        ),
         { type: "synthetic", text: nudge },
         Expected.assistant({ finish: "stop" }, [Expected.text("Finished")]),
       ])
@@ -8927,9 +8947,7 @@ describe("SessionRunnerLLM", () => {
     expect(
       input.some(
         (item) =>
-          item.type === "message" &&
-          item.role === "user" &&
-          JSON.stringify(item.content).includes("web_search_call"),
+          item.type === "message" && item.role === "user" && JSON.stringify(item.content).includes("web_search_call"),
       ),
     ).toBe(false)
   })
