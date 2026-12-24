@@ -33,9 +33,12 @@ if (!$bun) {
     throw "Bun $requiredBun is required. Install that version or put it on PATH."
 }
 $previousPath = $env:Path
+$previousChannel = $env:OPENCODE_DESKTOP_SERVER_CHANNEL
 $previousCli = $env:OPENCODE_DESKTOP_CLI_DEV
 try {
     $env:Path = "$(Split-Path $bun -Parent);$previousPath"
+    # The source CLI registers service-local.json. Desktop otherwise probes service.json.
+    $env:OPENCODE_DESKTOP_SERVER_CHANNEL = "local"
     $env:OPENCODE_DESKTOP_CLI_DEV = $cliRoot
     if ($CheckOnly) {
         bun run --cwd $cliRoot --define=OPENCODE_VERSION=process.env.OPENCODE_VERSION src/index.ts --version
@@ -45,5 +48,6 @@ try {
     exit $LASTEXITCODE
 } finally {
     $env:OPENCODE_DESKTOP_CLI_DEV = $previousCli
+    $env:OPENCODE_DESKTOP_SERVER_CHANNEL = $previousChannel
     $env:Path = $previousPath
 }

@@ -140,6 +140,7 @@ pub fn local_server_disabled() -> bool {
     if no_local_server_override() {
         return true;
     }
+    #[cfg(not(target_arch = "wasm32"))]
     if cli_flag("--local-server") {
         return false;
     }

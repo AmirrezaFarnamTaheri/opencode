@@ -46,6 +46,7 @@
     "effect": "catalog:",
     "immer": "11.1.4",
     "jsonc-parser": "3.3.1",
+    "yaml": "2.9.1",
     "picocolors": "1.1.1",
     "solid-js": "catalog:",
     "typescript": "catalog:",

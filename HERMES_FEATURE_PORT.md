@@ -15,7 +15,7 @@ Target: OpenCode dev `07c65373387c`.
 | 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Opt-in MCP write claims reject repeated call identities. |
 | 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
 | 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. Optional per-request reservations prevent concurrent work from committing the same recorded budget. |
-| 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop parity remains open. |
+| 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop review lists descendants by parent index. Navigation to descendants remains open. |
 | 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. CLI --require-tool checks the final matching call. |
 | 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. CLI --compact-if-needed requests compaction for an idle root at the threshold. |
 | 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. The CLI can list, edit, share, withdraw and forget notes. |
@@ -27,9 +27,9 @@ Target: OpenCode dev `07c65373387c`.
 | 16  | Branch comparison and resume  | Session export --compare reports baseline differences. Local --expect-directory and --expect-head guard resume and fork. |
 | 17  | Reviewed workflows            | Workflow digests bind ordered prompts and the requested route. Local journals prevent repeat claims. Desktop editing remains open. |
 | 18  | Diagnostics                   | Session inspect --sanitize omits identifiers. Desktop receipt export omits names, paths and transcript content. |
-| 19  | Code navigation               | Dependency map follows local JavaScript and TypeScript imports. Other language analyzers remain open. |
+| 19  | Code navigation               | Dependency map follows local JavaScript and TypeScript imports. Python 3.9+ uses isolated AST parsing for local imports. |
 | 20  | Performance trends            | CLI and desktop measure overlapping tool time. CLI compares per-tool durations and failures between sessions. |
-| 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. CLI links index assistant citations. Desktop exports a private evidence index. Offline source snapshots remain open. |
+| 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. CLI links index assistant citations. Desktop exports a private evidence index. Private local file snapshots support offline verification and source comparison. |
 
 ## Other fork changes
 
@@ -311,3 +311,24 @@ Run opencode evidence RECEIPT --expect DIGEST to check the file offline.
 A changed file returns status 1. The output omits the input path and contents.
 
 On desktop, catalog import is under Settings > Extensions > Import catalog.
+Hermes YAML with mcp_servers and Claude JSON with mcpServers are accepted.
+Review identifies connector collisions and the destination. Plugin descriptions
+can supply translations keyed by locale, falling back to language and description.
+Review commands and arguments locally before trusting a package.
+
+## Local desktop review
+
+In the command palette of a managed local session, choose Review session and
+evidence. Activity is a point-in-time tree. A recorded retry may have ended.
+The command also exposes threshold compaction, final tool status, comparison
+by baseline session ID, evidence, worktree notes, readiness, routine dispatch,
+local account health and sanitized diagnostics. Sharing from this menu lasts
+seven days. Account health and unsanitized output are private.
+
+Capture a local file with opencode evidence FILE --snapshot NEW_FILE. The new
+private JSON contains the original path and base64 content, up to 16 MiB of
+source data. Keep it separate from shareable receipts. Delete the snapshot
+file to remove that copy. Verify with opencode evidence NEW_FILE --verify.
+Supply --source FILE to check the current source, or --expect DIGEST for an
+independent content digest. An embedded digest alone cannot prove authenticity.
+Verification does not follow paths in the snapshot or authenticate metadata.

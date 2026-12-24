@@ -1,3 +1,4 @@
+import { Plugin } from "@opencode/core/plugin/service"
 import { Integration } from "@opencode/core/integration"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -53,6 +54,7 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
       .handle(
         "integration.list",
         Effect.fnUntraced(function* () {
+          yield* Plugin.awaitActivation
           const service = yield* Integration.Service
           const current = yield* statements()
           return yield* response(
@@ -73,6 +75,7 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
       .handle(
         "integration.get",
         Effect.fnUntraced(function* (ctx) {
+          yield* Plugin.awaitActivation
           const service = yield* Integration.Service
           const integration = yield* service.get(ctx.params.integrationID)
           if (!integration)

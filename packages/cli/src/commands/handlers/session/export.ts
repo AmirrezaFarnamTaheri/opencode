@@ -119,6 +119,7 @@ export default Runtime.handler(
           cost: current.cost - baseline.cost,
           steps: current.steps - baseline.steps,
           failedSteps: current.failedSteps - baseline.failedSteps,
+          cumulativeMs: current.tools.cumulativeMs - baseline.tools.cumulativeMs,
           busyMs: current.tools.busyMs - baseline.tools.busyMs,
           changedFileCount: current.changedFileCount - baseline.changedFileCount,
         }

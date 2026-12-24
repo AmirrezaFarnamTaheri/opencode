@@ -1,5 +1,6 @@
 import { lstat, readFile, realpath } from "node:fs/promises"
 import path from "node:path"
+import { pythonMap } from "../../run/python-map"
 import ts from "typescript"
 import { Effect } from "effect"
 import { Commands } from "../commands"
@@ -8,6 +9,7 @@ import { errorMessage } from "../../util/error"
 
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".cts", ".cjs"]
 async function graph(entry: string) {
+  if (entry.endsWith(".py")) return pythonMap(entry)
   const root = await realpath(process.cwd())
   const local = (file: string) => {
     const rel = path.relative(root, file)

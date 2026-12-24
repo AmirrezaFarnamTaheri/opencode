@@ -275,6 +275,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           Flag.withDescription("Omit names and identifiers"),
           Flag.withDefault(false),
         ),
+        directory: Flag.String("directory").pipe(Flag.optional),
         runRoutine: Flag.String("run-routine").pipe(
           Flag.withDescription("Run one active automation now by ID"),
           Flag.optional,
@@ -286,6 +287,9 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       params: {
         file: Argument.String("file"),
         expect: Flag.String("expect").pipe(Flag.optional),
+        snapshot: Flag.String("snapshot").pipe(Flag.optional),
+        source: Flag.String("source").pipe(Flag.optional),
+        verify: Flag.Boolean("verify").pipe(Flag.withDefault(false)),
       },
     }),
     Spec.make("marketplace", {
@@ -293,6 +297,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       params: {
         file: Argument.String("file"),
         review: Flag.Boolean("review").pipe(Flag.withDefault(false)),
+        directory: Flag.String("directory").pipe(Flag.optional),
         global: Flag.Boolean("global").pipe(Flag.withDefault(false)),
         install: Flag.String("install").pipe(Flag.optional),
         list: Flag.Boolean("list").pipe(Flag.withDefault(false)),
@@ -417,7 +422,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       },
     }),
     Spec.make("dependency-map", {
-      description: "Map local JS and TS imports without executing the project",
+      description: "Map local Python, JS and TS imports without executing the project",
       params: { entry: Argument.String("entry") },
     }),
     Spec.make("project-notes", {

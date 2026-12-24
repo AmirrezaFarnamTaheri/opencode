@@ -304,19 +304,21 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    require("./review.js")(ctx);
+
     async function browseMarketplace() {
             const directory = Servers.Endpoint()?.sameMachine === true ? Sessions.Routed()?.directory : undefined;
             const Dialog = ctx.GetService("Dialog");
             const Process = ctx.GetService("Process");
             const file = await Dialog.PromptAsync({
                 title: "Open marketplace catalog",
-                placeholder: "Path to catalog JSON or agent MCP configuration",
+                placeholder: "Absolute path to catalog JSON or Hermes YAML",
             });
             if (!file?.trim()) return null;
             const run = (action) => Process.RunAsync({
                 program: "opencode",
                 cwd: directory,
-                args: ["marketplace", action[0], ...action.slice(1), ...(directory ? [] : ["--global"]), file.trim()],
+                args: ["marketplace", action[0], ...action.slice(1), ...(directory ? ["--directory", directory] : ["--global"]), file.trim()],
                 timeout: 120,
             });
             try {
@@ -327,12 +329,13 @@ module.exports = plugin.defineWindow((ctx) => {
                 const id = await Dialog.SelectAsync({
                     title: "MCP and plugin marketplace",
                     placeholder: "Search connectors and plugins",
-                    options: items.map((item) => ({ label: item.label, value: item.id })),
+                    options: items.map((item) => ({ label: item.label + (item.collision ? " (already installed)" : ""), value: item.id })),
                 });
                 const selected = items.find((item) => item.id === id);
                 if (!selected) return null;
+                if (selected.collision) throw new Error("This connector already exists. Review it in Extensions.");
                 const scope = selected.label.startsWith("Plugin · ") ? "OpenCode plugin configuration" : directory || "Global OpenCode configuration";
-                if (!await Dialog.ConfirmAsync({ title: "Trust and install " + selected.label, body: selected.detail + "\n\n" + scope })) return null;
+                if (!await Dialog.ConfirmAsync({ title: "Trust and install " + selected.label, body: (selected.description ? selected.description + "\n" : "") + selected.detail + "\n\n" + scope })) return null;
                 const result = await run(["--install", selected.id]);
                 if (!result.ok) throw new Error("Installation failed. Check the catalog entry and project configuration.");
                 await Dialog.AlertAsync({ title: "Installed", body: selected.label });

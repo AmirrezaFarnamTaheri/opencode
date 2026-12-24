@@ -13,7 +13,7 @@ export default Runtime.handler(Commands.commands.readiness, (input) =>
     const client = OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) })
     const result = yield* Effect.tryPromise({
       try: async (signal) => {
-        const location = { directory: process.cwd() }
+        const location = { directory: Option.getOrElse(input.directory, () => process.cwd()) }
         const automation = client.experimental.automation
         const rows = (await automation.list(location, { signal })).filter((row) => row.directory === location.directory)
         const id = Option.getOrUndefined(input.runRoutine)
