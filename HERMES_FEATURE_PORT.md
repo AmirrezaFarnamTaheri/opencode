@@ -81,3 +81,12 @@ Changing `shared` to `false` withdraws it while keeping the local copy. When a n
 expires or is withdrawn, OpenCode updates the model context on the next request.
 The original conversation prefix remains available in the session history.
 Malformed files and files over 32 KiB contribute no notes.
+
+## Session receipts
+
+Run `opencode session export SESSION_ID --receipt` for the recorded routes,
+snapshot file list, usage, compactions and tool outcomes. Add `--sanitize` to
+omit routes, paths and individual calls. Busy time measures the union of
+recorded execution intervals. Cumulative time counts concurrent work separately.
+The receipt describes recorded activity. A successful tool call alone cannot
+establish that a verification target passed.

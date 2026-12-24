@@ -516,6 +516,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
               Argument.withDescription("Session ID to export"),
               Argument.optional,
             ),
+            receipt: Flag.Boolean("receipt").pipe(
+              Flag.withDescription("Summarize model routes, changes, costs and tool outcomes without transcript text"),
+              Flag.withDefault(false),
+            ),
             sanitize: Flag.Boolean("sanitize").pipe(
               Flag.withDescription("Redact sensitive transcript and file data"),
               Flag.withDefault(false),

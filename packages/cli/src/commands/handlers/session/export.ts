@@ -1,3 +1,4 @@
+import { receipt } from "./receipt"
 import { autocomplete, cancel, intro, isCancel, log, outro } from "@clack/prompts"
 import { OpenCode } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
@@ -71,7 +72,7 @@ export default Runtime.handler(
         try: () => client.experimental.session.export({ sessionID, sanitize: input.sanitize }),
         catch: (cause) => cause,
       })
-      process.stdout.write(JSON.stringify(data, null, 2) + EOL)
+      process.stdout.write(JSON.stringify(input.receipt ? receipt(data, input.sanitize) : data, null, 2) + EOL)
     }).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {

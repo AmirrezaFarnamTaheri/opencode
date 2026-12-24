@@ -1,0 +1,88 @@
+import { expect, test } from "bun:test"
+import type { SessionTransferData } from "@opencode/client"
+
+test("session export reports overlapping tool time and omits sensitive details on request", async () => {
+  const tokens = { input: 5, output: 4, reasoning: 0, cache: { read: 0, write: 0 } }
+  const data: SessionTransferData = {
+    info: {
+      id: "ses_test",
+      projectID: "project",
+      location: { directory: "/private" },
+      cost: 1,
+      tokens,
+      time: { created: 0, updated: 20 },
+    },
+    messages: [
+      {
+        id: "msg_test",
+        type: "assistant",
+        agent: "build",
+        model: { providerID: "private-provider", id: "model" },
+        time: { created: 0 },
+        snapshot: { files: ["private.ts"] },
+        content: [
+          {
+            type: "tool",
+            id: "a",
+            name: "private-tool",
+            time: { created: 0, ran: 1, completed: 11 },
+            state: { status: "completed", input: {}, content: [{ type: "text", text: "secret output" }] },
+          },
+          {
+            type: "tool",
+            id: "b",
+            name: "read",
+            time: { created: 4, ran: 5, completed: 15 },
+            state: { status: "error", input: {}, error: { type: "failed", message: "secret error" } },
+          },
+          {
+            type: "tool",
+            id: "c",
+            name: "shell",
+            time: { created: 7, ran: 8 },
+            state: { status: "running", input: {}, metadata: {} },
+          },
+        ],
+      },
+    ],
+  }
+  using server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const url = new URL(request.url)
+      return Response.json({ data: url.pathname.endsWith("/export") ? data : { version: "local" } })
+    },
+  })
+  for (const flags of [[], ["--sanitize"]]) {
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "src/index.ts",
+        "session",
+        "export",
+        "ses_test",
+        "--server",
+        server.url.href,
+        "--receipt",
+        ...flags,
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    )
+    const [output, error, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect(code, error).toBe(0)
+    expect(JSON.parse(output).tools).toMatchObject({
+      succeeded: 1,
+      failed: 1,
+      unfinished: 1,
+      busyMs: 14,
+      cumulativeMs: 20,
+    })
+    expect(output).not.toContain("secret")
+    expect(output.includes("private")).toBe(flags.length === 0)
+  }
+}, 90000)
