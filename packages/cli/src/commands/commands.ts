@@ -281,6 +281,13 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         ),
       },
     }),
+    Spec.make("evidence", {
+      description: "Bind a local evidence artifact to its content and verify it offline",
+      params: {
+        file: Argument.String("file"),
+        expect: Flag.String("expect").pipe(Flag.optional),
+      },
+    }),
     Spec.make("marketplace", {
       description: "Browse a local MCP and plugin catalog or import another agent's MCP configuration",
       params: {

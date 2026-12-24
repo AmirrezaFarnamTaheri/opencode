@@ -73,6 +73,7 @@ const Handlers = Runtime.handlers(Commands, {
     paths: () => import("./commands/handlers/debug/paths"),
   },
   readiness: () => import("./commands/handlers/readiness"),
+  evidence: () => import("./commands/handlers/evidence"),
   marketplace: () => import("./commands/handlers/marketplace"),
   mcp: {
     list: () => import("./commands/handlers/mcp/list"),

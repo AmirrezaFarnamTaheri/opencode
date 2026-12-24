@@ -344,19 +344,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
     ctx.AddCommand({
         id: "marketplace",
-        title: "Browse MCP and plugin marketplace",
+        title: "Import MCP and plugin catalog",
         section: "general",
         run: browseMarketplace,
-    });
-
-    ctx.AddSettingsPage({
-        id: "marketplace",
-        title: "Marketplace",
-        entries: [{ id: "marketplace", title: "Marketplace", keywords: "mcp plugins import catalog" }],
-        render: () => ui.col({ gap: 12 }, [
-            ui.text("Browse a catalog of MCP connectors and plugins."),
-            ui.button({ key: "marketplace-browse", text: "Browse catalog", onPress: browseMarketplace }),
-        ]),
     });
 
     // The popover: the Extensions card. Each row shows its list beside the card (`list`).

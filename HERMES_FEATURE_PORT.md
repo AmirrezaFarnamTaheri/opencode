@@ -303,3 +303,11 @@ The launcher points Desktop at the checkout CLI. Desktop starts or discovers
 its managed local service and handles the connection. The launch uses
 --local-server to enable that service for the current process. Explicit
 --server and --no-local-server options retain precedence.
+
+## Evidence integrity
+
+Run opencode evidence RECEIPT to record its SHA-256 digest and byte count.
+Run opencode evidence RECEIPT --expect DIGEST to check the file offline.
+A changed file returns status 1. The output omits the input path and contents.
+
+On desktop, catalog import is under Settings > Extensions > Import catalog.
