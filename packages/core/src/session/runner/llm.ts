@@ -397,62 +397,64 @@ const layer = Layer.effect(
         const outcome = yield* Budget.withReservation(
           db,
           sessionID,
-          steps
-            .attempt({
-              isLocationClosed: lifecycle.isClosed,
-              interruption,
-              stopReason,
-              // Flag off sees exactly the daemon ticket, as on dev.
-              handoffPrepared: () =>
-                pty.handoffPrepared() || (flags.current().full_codemode.enabled && handoff.active()),
-              sessionID,
-              assistantMessageID,
-              agent: loaded.agent.id,
-              model: loaded.model,
-              prepared: {
-                ...prepared,
-                // A tool call can arrive during a reload; its permission check reads the session's agent.
-                executeTool: (call) => plugins.awaitActivation.pipe(Effect.andThen(prepared.executeTool(call))),
-              },
-              ...(endsTurnTool === undefined ? {} : { endsTurnTool }),
-              ...(stepLimitReached ? { lastStep: true } : {}),
-              retryAttempt,
-              retry: (cause, error, proposed) =>
-                retry.decide({
-                  cause,
-                  error,
-                  agent: loaded.agent.id,
-                  model: loaded.model.ref,
-                  hook: prepared.retry,
-                  retry: proposed,
+          (release) =>
+            steps
+              .attempt({
+                isLocationClosed: lifecycle.isClosed,
+                interruption,
+                stopReason,
+                // Flag off sees exactly the daemon ticket, as on dev.
+                handoffPrepared: () =>
+                  pty.handoffPrepared() || (flags.current().full_codemode.enabled && handoff.active()),
+                sessionID,
+                assistantMessageID,
+                agent: loaded.agent.id,
+                model: loaded.model,
+                prepared: {
+                  ...prepared,
+                  // A tool call can arrive during a reload; its permission check reads the session's agent.
+                  executeTool: (call) => plugins.awaitActivation.pipe(Effect.andThen(prepared.executeTool(call))),
+                },
+                ...(endsTurnTool === undefined ? {} : { endsTurnTool }),
+                ...(stepLimitReached ? { lastStep: true } : {}),
+                retryAttempt,
+                retry: (cause, error, proposed) =>
+                  retry.decide({
+                    cause,
+                    error,
+                    agent: loaded.agent.id,
+                    model: loaded.model.ref,
+                    hook: prepared.retry,
+                    retry: proposed,
+                  }),
+                recoverContinuation,
+                recoverOverflow: Effect.suspend(() =>
+                  recoverOverflow
+                    ? release.pipe(
+                        Effect.andThen(compaction.compact({ reason: "overflow", context: loaded, estimate })),
+                        Effect.map((result) => result.status === "completed"),
+                      )
+                    : Effect.succeed(false),
+                ),
+                recoverMedia: (failure, request) =>
+                  Effect.sync(() => {
+                    if (mediaRecoveries <= 0) return false
+                    const media = SessionModelRequest.measureMedia(request.messages)
+                    if (failure.reason._tag === "MediaLimit") {
+                      const detail = [failure.message, failure.reason.body]
+                        .filter((v): v is string => Boolean(v))
+                        .join("\n")
+                      return mediaLimits.recordCountFailure(sessionID, loaded.model, detail, media.counts)
+                    }
+                    return mediaLimits.recordPayloadFailure(sessionID, loaded.model, media.bytes)
+                  }),
+                recoverSignature: Effect.sync(() => {
+                  if (!recoverSignature) return false
+                  signatures.reject(loaded.model)
+                  return true
                 }),
-              recoverContinuation,
-              recoverOverflow: Effect.suspend(() =>
-                recoverOverflow
-                  ? compaction
-                      .compact({ reason: "overflow", context: loaded, estimate })
-                      .pipe(Effect.map((result) => result.status === "completed"))
-                  : Effect.succeed(false),
-              ),
-              recoverMedia: (failure, request) =>
-                Effect.sync(() => {
-                  if (mediaRecoveries <= 0) return false
-                  const media = SessionModelRequest.measureMedia(request.messages)
-                  if (failure.reason._tag === "MediaLimit") {
-                    const detail = [failure.message, failure.reason.body]
-                      .filter((v): v is string => Boolean(v))
-                      .join("\n")
-                    return mediaLimits.recordCountFailure(sessionID, loaded.model, detail, media.counts)
-                  }
-                  return mediaLimits.recordPayloadFailure(sessionID, loaded.model, media.bytes)
-                }),
-              recoverSignature: Effect.sync(() => {
-                if (!recoverSignature) return false
-                signatures.reject(loaded.model)
-                return true
-              }),
-            })
-            .pipe(Effect.provideService(Environment.CurrentWorkingDirectory, activeCwd)),
+              })
+              .pipe(Effect.provideService(Environment.CurrentWorkingDirectory, activeCwd)),
           Effect.fail(new StepFailedError({ error: Budget.failure })),
         )
         retryAttempt = undefined

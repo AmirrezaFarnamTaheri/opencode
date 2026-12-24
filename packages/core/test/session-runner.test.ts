@@ -4370,7 +4370,9 @@ describe("SessionRunnerLLM", () => {
       TestLLM.text("## Objective\n- Recover overflow", "text-summary"),
       TestLLM.text("Recovered", "text-final"),
     )
-    yield* s.runPrompt("Continue")
+    yield* s
+      .runPrompt("Continue")
+      .pipe(Effect.provideService(Budget.Limit, 1), Effect.provideService(Budget.Reservation, 0.75))
 
     expect(s.requests).toHaveLength(3)
     expect(userTexts(s.requests[1]).at(-1)).toContain("## Objective")

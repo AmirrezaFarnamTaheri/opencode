@@ -61,12 +61,25 @@ export const status = Effect.fnUntraced(function* (db: Database.Interface["db"],
 export function withReservation<A, E, R, B, F, S>(
   db: Database.Interface["db"],
   id: SessionSchema.ID,
-  work: Effect.Effect<A, E, R>,
+  work: Effect.Effect<A, E, R> | ((release: Effect.Effect<void>) => Effect.Effect<A, E, R>),
   denied: Effect.Effect<B, F, S>,
 ) {
   return Effect.scoped(
     Effect.gen(function* () {
       const amount = yield* Reservation
+      let reserved = false
+      const release = lock
+        .withPermit(
+          Effect.sync(() => {
+            if (!reserved) return
+            reserved = false
+            const active = reservations.get(db)
+            const remaining = (active?.get(id) ?? 0) - amount
+            if (remaining > 0) active?.set(id, remaining)
+            else active?.delete(id)
+          }),
+        )
+        .pipe(Effect.uninterruptible)
       const accepted = yield* Effect.acquireRelease(
         lock.withPermit(
           Effect.gen(function* () {
@@ -78,22 +91,14 @@ export function withReservation<A, E, R, B, F, S>(
             const active = reservations.get(db) ?? new Map<string, number>()
             reservations.set(db, active)
             active.set(id, (active.get(id) ?? 0) + amount)
+            reserved = true
             return "reserved" as const
           }),
         ),
-        (result) =>
-          lock.withPermit(
-            Effect.sync(() => {
-              if (result !== "reserved") return
-              const active = reservations.get(db)
-              const remaining = (active?.get(id) ?? 0) - amount
-              if (remaining > 0) active?.set(id, remaining)
-              else active?.delete(id)
-            }),
-          ),
+        () => release,
       )
       if (accepted === "denied") return yield* denied
-      return yield* work
+      return yield* typeof work === "function" ? work(release) : work
     }),
   )
 }
