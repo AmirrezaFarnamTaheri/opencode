@@ -1,0 +1,103 @@
+import { autocomplete, confirm, isCancel } from "@clack/prompts"
+import { Effect, Schema } from "effect"
+import { readFile } from "node:fs/promises"
+import { Commands } from "../commands"
+import { Runtime } from "../../framework/runtime"
+import { resolveConfigPath, write } from "./mcp/add"
+import { parse } from "jsonc-parser"
+
+const Remote = Schema.Struct({ url: Schema.String })
+const Local = Schema.Struct({ command: Schema.String, args: Schema.optional(Schema.Array(Schema.String)) })
+const Catalog = Schema.Struct({
+  mcpServers: Schema.optional(Schema.Record(Schema.String, Schema.Union([Remote, Local]))),
+  plugins: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        package: Schema.String,
+        description: Schema.optional(Schema.String),
+      }),
+    ),
+  ),
+})
+
+export default Runtime.handler(Commands.commands.marketplace, (input) =>
+  Effect.tryPromise(async () => {
+    const source = Schema.decodeUnknownSync(Catalog)(JSON.parse(await readFile(input.file, "utf8")))
+    const connectors = Object.entries(source.mcpServers ?? {}).map(([name, value]) => ({
+      name,
+      server:
+        "url" in value
+          ? { type: "remote", url: value.url }
+          : { type: "local", command: [value.command, ...(value.args ?? [])] },
+    }))
+    const plugins = source.plugins ?? []
+    const entries = [
+      ...connectors.map((item) => ({
+        label: "MCP · " + item.name,
+        value: () => installConnector(item.name, item.server),
+      })),
+      ...plugins.map((item) => ({
+        label: "Plugin · " + item.name,
+        hint: item.description,
+        value: () => installPlugin(item.package),
+      })),
+    ]
+    if (input.list) {
+      process.stdout.write(
+        JSON.stringify(
+          entries.map(({ label }) => label),
+          null,
+          2,
+        ) + "\n",
+      )
+      return
+    }
+    if (!entries.length) throw new Error("No entries in catalog")
+    if (!process.stdin.isTTY) throw new Error("Run in a terminal to select entries, or use --list")
+    const choice = await autocomplete({ message: "Browse marketplace", options: entries })
+    if (!isCancel(choice)) await choice()
+  }),
+)
+
+async function installConnector(name: string, server: { url?: string; command?: string[] }) {
+  if (!/^[\w.-]+$/.test(name) || ["__proto__", "constructor", "prototype"].includes(name))
+    throw new Error("Invalid connector name")
+  const url = server.url && URL.parse(server.url)
+  if (
+    server.url !== undefined &&
+    (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+  )
+    throw new Error("Use an HTTP(S) URL without embedded credentials or query parameters")
+  if (server.command && !server.command[0]?.trim()) throw new Error("Missing MCP command")
+  const config = await resolveConfigPath(process.cwd())
+  const existing = await readFile(config, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return "{}"
+    throw error
+  })
+  const errors: import("jsonc-parser").ParseError[] = []
+  const data = parse(existing, errors)
+  if (errors.length || !data || typeof data !== "object" || Array.isArray(data))
+    throw new Error("Invalid OpenCode configuration")
+  if (Object.hasOwn(data.mcp?.servers ?? {}, name)) throw new Error("Connector already exists")
+  const accepted = await confirm({
+    message: `Add ${name} to ${config}? ${url ? url.href : JSON.stringify(server.command)}`,
+    initialValue: false,
+  })
+  if (accepted === true) await write(config, name, server)
+}
+
+async function installPlugin(target: string) {
+  const accepted = await confirm({
+    message: `Install and trust plugin ${JSON.stringify(target)}?`,
+    initialValue: false,
+  })
+  if (accepted !== true) return
+  const { spawn } = await import("node:child_process")
+  await new Promise<void>((resolve, reject) => {
+    const prefix = process.execPath.endsWith("bun.exe") || process.execPath.endsWith("/bun") ? [process.argv[1]] : []
+    const child = spawn(process.execPath, [...prefix, "plugin", "add", target], { stdio: "inherit" })
+    child.once("error", reject)
+    child.once("exit", (code) => (code === 0 ? resolve() : reject(new Error("Plugin installation failed"))))
+  })
+}

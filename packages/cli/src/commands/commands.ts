@@ -281,6 +281,13 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         ),
       },
     }),
+    Spec.make("marketplace", {
+      description: "Browse a local MCP and plugin catalog or import another agent's MCP configuration",
+      params: {
+        file: Argument.String("file"),
+        list: Flag.Boolean("list").pipe(Flag.withDefault(false)),
+      },
+    }),
     Spec.make("mcp", {
       description: "Manage MCP (Model Context Protocol) servers",
       commands: [

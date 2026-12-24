@@ -281,3 +281,12 @@ Set OPENCODE_PERMISSION_ACTION_AGES_MS on the server to a JSON map such as
 `{"bash":60000,"edit":0}` to limit saved approvals by action. Zero disables reuse.
 The shortest of the global, wildcard, saved rule and requested action limits wins.
 Malformed policy disables reuse of saved approvals.
+
+## Marketplace and agent import
+
+Run opencode marketplace catalog.json in a terminal to search and select MCP
+servers or OpenCode plugins. Use --list to preview names without installing.
+A catalog accepts mcpServers in the JSON format shared by Claude Desktop and
+other agents. It also accepts a plugins array with name, package and optional
+description fields. Review the selected source before installing. The importer
+does not transfer environment variables, headers or authentication credentials.
