@@ -9,7 +9,7 @@ Target: OpenCode dev `07c65373387c`.
 
 | #   | Hermes feature                | OpenCode entry point and port status                                                                                                                                                                                                    |
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01  | Route preview                 | Run --preview reports requested and inherited choices. Server-resolved defaults and desktop override review remain open. |
+| 01  | Route preview                 | Run --preview reports requested and inherited choices and looks up the server model default when no route model is known. Desktop override review remains open. |
 | 02  | Scope and change preview      | Run --preview lists directory and attachments. Local Git previews include branch, commit and up to 100 changed paths. |
 | 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Use --retries for the latest recorded retry attempt and error. |
 | 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Opt-in MCP write claims reject repeated call identities. |

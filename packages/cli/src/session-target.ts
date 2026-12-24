@@ -42,7 +42,7 @@ export async function resolveSessionTarget(input: {
   prepare: SessionTargetPreparation
   signal?: AbortSignal
 }): Promise<SessionTarget> {
-  const selection = await selectSession({ ...input, fork: false })
+  const selection = await selectSession(input)
   const selected = selection.session
   const location =
     selection.location ??
@@ -105,36 +105,15 @@ export async function selectSession(input: {
   location?: { directory?: string }
   continue?: boolean
   session?: string
-  fork?: boolean
   signal?: AbortSignal
 }) {
   const explicit = input.session ? await findSession(input.client, input.session, input.signal) : undefined
-  if (input.session && !explicit) {
-    if (input.fork) throw new Error("Session not found")
-    return { session: undefined }
-  }
-  if (explicit)
-    return {
-      session: input.fork
-        ? await input.client.session
-            .fork({ sessionID: explicit.id }, ...requestOptions(input.signal))
-            .catch((error) => {
-              throw new SessionTargetMutationError(error)
-            })
-        : explicit,
-    }
+  if (input.session) return { session: explicit }
   if (!input.continue) return { session: undefined }
 
   const location = await resolveLocation(input.client, input.location, input.signal)
   const selected = await latestSession(input.client, location, undefined, input.signal)
-  if (!selected) return { session: undefined, location }
-  return {
-    session: input.fork
-      ? await input.client.session.fork({ sessionID: selected.id }, ...requestOptions(input.signal)).catch((error) => {
-          throw new SessionTargetMutationError(error)
-        })
-      : selected,
-  }
+  return { session: selected, location }
 }
 
 /** Create a new worktree of the location's project, keeping the caller's subfolder when the worktree has it. */

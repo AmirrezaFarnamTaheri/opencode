@@ -90,6 +90,7 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
         const session = await client.session.get({ sessionID }, { signal })
         if (!sameDirectory(session.location.directory, directory))
           fail("Recovery requires the original session in the reviewed directory")
+        checkDirectory(input, session.location.directory)
         const fork = await client.session.fork({ sessionID }, { signal })
         return execute({ ...input, session: fork.id }, { directory, message, files: [] }, endpoint, signal)
       }
@@ -108,12 +109,24 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
     })
     if (input.fork && !session) fail("Session not found")
     checkDirectory(input, session?.location.directory ?? directory)
+    const requestedModel = parseSessionTargetModel(input.model) ?? session?.model
+    const defaults = requestedModel
+      ? undefined
+      : await client.model
+          .default(
+            {
+              location: { directory: session?.location.directory ?? directory },
+            },
+            { signal },
+          )
+          .catch(() => undefined)
     const report = {
+      defaultModel: defaults?.data ? { providerID: defaults.data.providerID, id: defaults.data.id } : undefined,
       action: input.fork ? "fork" : session ? "resume" : "create",
       session: session?.id ?? input.session,
       directory: session?.location.directory ?? directory,
       worktree: input.worktree,
-      model: parseSessionTargetModel(input.model) ?? session?.model ?? null,
+      model: requestedModel ?? null,
       agent: input.agent ?? session?.agent ?? null,
       autoApprove: Boolean(input.auto),
       attachments: input.file.map((file) => path.resolve(directory, file)),
@@ -181,6 +194,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     return undefined
   })
   if (!target) return
+  checkDirectory(input, target.session.location.directory)
   const title =
     !target.resume && input.title !== undefined
       ? input.title || prepared.message.slice(0, 50) + (prepared.message.length > 50 ? "..." : "")

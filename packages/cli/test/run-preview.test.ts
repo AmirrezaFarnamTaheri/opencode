@@ -8,6 +8,8 @@ test("run preview reads the parent route without forking or submitting a prompt"
     fetch(request) {
       const url = new URL(request.url)
       requests.push(request.method)
+      if (url.pathname === "/api/location")
+        return Response.json({ directory: "/parent", project: { id: "project", directory: "/parent" } })
       const session = {
         id: "ses_parent",
         agent: "plan",
@@ -50,4 +52,25 @@ test("run preview reads the parent route without forking or submitting a prompt"
     previousCost: 3,
   })
   expect(output).not.toContain("private prompt")
+  requests.length = 0
+  const guarded = Bun.spawn(
+    [
+      process.execPath,
+      "src/index.ts",
+      "run",
+      "--server",
+      server.url.href,
+      "--session",
+      "ses_parent",
+      "--fork",
+      "--expect-directory",
+      "/another-project",
+      "private prompt",
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  )
+  const [diagnostic, guardedCode] = await Promise.all([new Response(guarded.stderr).text(), guarded.exited])
+  expect(guardedCode).toBe(1)
+  expect(diagnostic).toContain("--expect-directory")
+  expect(requests.every((method) => method === "GET")).toBe(true)
 }, 90000)
