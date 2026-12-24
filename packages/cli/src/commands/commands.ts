@@ -521,6 +521,16 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
             sessionID: Argument.String("sessionID").pipe(Argument.withDescription("Session ID to delete")),
           },
         }),
+        Spec.make("inspect", {
+          description: "Inspect delegated sessions, active work, pending approvals, inbox and context pressure",
+          params: {
+            sessionID: Argument.String("sessionID"),
+            sanitize: Flag.Boolean("sanitize").pipe(
+              Flag.withDescription("Omit session identifiers"),
+              Flag.withDefault(false),
+            ),
+          },
+        }),
         Spec.make("export", {
           description: "Export session data as JSON",
           params: {

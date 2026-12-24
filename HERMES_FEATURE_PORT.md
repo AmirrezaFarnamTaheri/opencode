@@ -120,3 +120,16 @@ does not extend it. After expiry, the normal permission policy applies again.
 Choosing Allow always renews the grant. Zero or an invalid value disables
 saved approvals. This filter leaves stored rules intact, so removing the setting
 restores the original unlimited lifetime, including for previously filtered rules.
+
+## Delegation and diagnostics
+
+Run `opencode session inspect SESSION_ID --sanitize` for a support snapshot.
+Each row points to its parent by index. The report includes active work,
+pending permission and inbox counts, cost, compactions and the context
+threshold when available. A null context means usage was unavailable.
+The active list is sampled once. The rest can change as the tree is read.
+Omit `--sanitize` to include session IDs.
+
+On desktop, open a live session and choose **More options → Export → Session
+receipt**. The JSON includes aggregate timings, counts, outcome and usage.
+It omits prompt text, paths, provider names, tool names and session IDs.
