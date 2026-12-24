@@ -530,35 +530,36 @@ export const layer = Layer.effect(
       // Hooks saw the request without the summary prompt, so it is appended here. A reply that ignores the
       // template gets one reminder before it counts as a failure.
       const send = (request: LLMRequest, size?: Estimate) =>
-        Effect.gen(function* () {
-          const prompted = fitOutput(
-            { ...request, messages: [...request.messages, Message.user(prompt)] },
-            context.model.limit,
-            size && { ...size, estimated: size.estimated + Token.estimate(prompt) },
-          )
-          if (yield* Budget.exhausted(db, context.session.id))
-            return yield* Effect.fail<Failure>({ error: Budget.failure })
-          const reply = yield* stream(context, prompted, prepared, background)
-          if (filled(reply.text)) return reply
+        Budget.withReservation(
+          db,
+          context.session.id,
+          Effect.gen(function* () {
+            const prompted = fitOutput(
+              { ...request, messages: [...request.messages, Message.user(prompt)] },
+              context.model.limit,
+              size && { ...size, estimated: size.estimated + Token.estimate(prompt) },
+            )
+            const reply = yield* stream(context, prompted, prepared, background)
+            if (filled(reply.text)) return reply
 
-          const nudged = fitOutput(
-            { ...prompted, messages: [...prompted.messages, Message.user(NUDGE)] },
-            context.model.limit,
-            size && { ...size, estimated: size.estimated + Token.estimate(prompt) + Token.estimate(NUDGE) },
-          )
-          if (yield* Budget.exhausted(db, context.session.id))
-            return yield* Effect.fail<Failure>({ error: Budget.failure })
-          const retry = yield* stream(context, nudged, prepared, background)
-          if (filled(retry.text)) return retry
-          return yield* Effect.fail<Failure>({
-            error: {
-              type: "compaction.failed",
-              message: retry.text.trim()
-                ? "Compaction summary did not match the required template"
-                : "Compaction produced no summary",
-            },
-          })
-        })
+            const nudged = fitOutput(
+              { ...prompted, messages: [...prompted.messages, Message.user(NUDGE)] },
+              context.model.limit,
+              size && { ...size, estimated: size.estimated + Token.estimate(prompt) + Token.estimate(NUDGE) },
+            )
+            const retry = yield* stream(context, nudged, prepared, background)
+            if (filled(retry.text)) return retry
+            return yield* Effect.fail<Failure>({
+              error: {
+                type: "compaction.failed",
+                message: retry.text.trim()
+                  ? "Compaction summary did not match the required template"
+                  : "Compaction produced no summary",
+              },
+            })
+          }),
+          Effect.fail<Failure>({ error: Budget.failure }),
+        )
 
       const overhead = Token.estimate(prompt) + Token.estimate(NUDGE)
       // Automatic compaction starts past the ceiling, so the whole conversation is sent unchanged while the window can

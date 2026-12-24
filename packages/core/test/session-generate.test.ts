@@ -462,6 +462,20 @@ it.effect(
   { timeout: 15_000 },
 )
 
+it.effect("holds budget for overlapping work and releases it after failure", () =>
+  Effect.gen(function* () {
+    const { db, session } = yield* setup
+    const reserve = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      Budget.withReservation(db, session.id, work, Effect.fail("denied"))
+    const failed = yield* reserve(reserve(Effect.void)).pipe(Effect.flip)
+    expect(failed).toBe("denied")
+    expect(yield* reserve(Effect.succeed("admitted"))).toBe("admitted")
+  }).pipe(
+    Effect.provideService(Budget.Limit, 1),
+    Effect.provideService(Budget.Reservation, 0.75),
+  ),
+)
+
 it.effect("blocks auxiliary generation at the shared budget", () =>
   Effect.gen(function* () {
     const { session, instances } = yield* setup

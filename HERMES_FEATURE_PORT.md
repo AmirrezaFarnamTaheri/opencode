@@ -14,7 +14,7 @@ Target: OpenCode dev `07c65373387c`.
 | 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Use --retries for the latest recorded retry attempt and error. |
 | 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Opt-in MCP write claims reject repeated call identities. |
 | 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
-| 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. In-flight reservations remain open. |
+| 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. Optional per-request reservations prevent concurrent work from committing the same recorded budget. |
 | 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop parity remains open. |
 | 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. CLI --require-tool checks the final matching call. |
 | 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. CLI --compact-if-needed requests compaction for an idle root at the threshold. |
@@ -290,3 +290,8 @@ A catalog accepts mcpServers in the JSON format shared by Claude Desktop and
 other agents. It also accepts a plugins array with name, package and optional
 description fields. Review the selected source before installing. The importer
 does not transfer environment variables, headers or authentication credentials.
+
+Set OPENCODE_SESSION_REQUEST_RESERVE_USD alongside the tree budget to reserve a
+fixed estimate for active model work in this server process. The estimate can
+include model retries. Actual billed usage can exceed the estimate. Separate
+server processes do not share these reservations.
