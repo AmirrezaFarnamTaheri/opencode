@@ -68,10 +68,29 @@ export default Runtime.handler(
             return selected
           })
       if (!sessionID) return
-      const data = yield* Effect.tryPromise({
-        try: () => client.experimental.session.export({ sessionID, sanitize: input.sanitize }),
-        catch: (cause) => cause,
-      })
+      const baselineID = Option.getOrUndefined(input.compare)
+      const exportData = (sessionID: string) =>
+        Effect.tryPromise({
+          try: (signal) => client.experimental.session.export({ sessionID, sanitize: input.sanitize }, { signal }),
+          catch: (cause) => cause,
+        })
+      if (baselineID !== undefined) {
+        const [baselineData, currentData] = yield* Effect.all([exportData(baselineID), exportData(sessionID)], {
+          concurrency: 2,
+        })
+        const baseline = receipt(baselineData, input.sanitize)
+        const current = receipt(currentData, input.sanitize)
+        const delta = {
+          cost: current.cost - baseline.cost,
+          steps: current.steps - baseline.steps,
+          failedSteps: current.failedSteps - baseline.failedSteps,
+          busyMs: current.tools.busyMs - baseline.tools.busyMs,
+          changedFileCount: current.changedFileCount - baseline.changedFileCount,
+        }
+        process.stdout.write(JSON.stringify({ baseline, current, delta }, null, 2) + EOL)
+        return
+      }
+      const data = yield* exportData(sessionID)
       process.stdout.write(JSON.stringify(input.receipt ? receipt(data, input.sanitize) : data, null, 2) + EOL)
     }).pipe(
       Effect.catch((error) =>

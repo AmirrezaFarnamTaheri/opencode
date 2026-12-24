@@ -528,6 +528,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
               Argument.withDescription("Session ID to export"),
               Argument.optional,
             ),
+            compare: Flag.String("compare").pipe(
+              Flag.withDescription("Compare the session receipt with a baseline session ID"),
+              Flag.optional,
+            ),
             receipt: Flag.Boolean("receipt").pipe(
               Flag.withDescription("Summarize model routes, changes, costs and tool outcomes without transcript text"),
               Flag.withDefault(false),

@@ -51,10 +51,12 @@ test("session export reports overlapping tool time and omits sensitive details o
     port: 0,
     fetch(request) {
       const url = new URL(request.url)
+      if (url.pathname.endsWith("/ses_baseline/export"))
+        return Response.json({ data: { info: { ...data.info, cost: 0.25 }, messages: [] } })
       return Response.json({ data: url.pathname.endsWith("/export") ? data : { version: "local" } })
     },
   })
-  for (const flags of [[], ["--sanitize"]]) {
+  for (const flags of [[], ["--sanitize"], ["--sanitize", "--compare", "ses_baseline"]]) {
     const child = Bun.spawn(
       [
         process.execPath,
@@ -75,7 +77,10 @@ test("session export reports overlapping tool time and omits sensitive details o
       child.exited,
     ])
     expect(code, error).toBe(0)
-    expect(JSON.parse(output).tools).toMatchObject({
+    const report = JSON.parse(output)
+    if (flags.includes("--compare"))
+      expect(report.delta).toEqual({ cost: 0.75, steps: 1, failedSteps: 0, busyMs: 14, changedFileCount: 1 })
+    expect((report.current ?? report).tools).toMatchObject({
       succeeded: 1,
       failed: 1,
       unfinished: 1,
