@@ -1,7 +1,8 @@
 import { autocomplete, confirm, isCancel } from "@clack/prompts"
 import { createHash } from "node:crypto"
 import { Effect, Option, Schema } from "effect"
-import { readFile } from "node:fs/promises"
+import { mkdir, readFile } from "node:fs/promises"
+import { Global } from "@opencode/util/global"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { resolveConfigPath, write } from "./mcp/add"
@@ -37,7 +38,8 @@ export default Runtime.handler(Commands.commands.marketplace, (input) =>
       ...connectors.map((item) => ({
         label: "MCP · " + item.name,
         detail: JSON.stringify(item.server),
-        value: (approved = false) => installConnector(item.name, item.server, approved),
+        value: (approved = false) =>
+          installConnector(item.name, item.server, approved, input.global ? Global.Path.config : process.cwd()),
       })),
       ...plugins.map((item) => ({
         label: "Plugin · " + item.name,
@@ -83,7 +85,12 @@ export default Runtime.handler(Commands.commands.marketplace, (input) =>
   }),
 )
 
-async function installConnector(name: string, server: { url?: string; command?: string[] }, approved: boolean) {
+async function installConnector(
+  name: string,
+  server: { url?: string; command?: string[] },
+  approved: boolean,
+  directory: string,
+) {
   if (!/^[\w.-]+$/.test(name) || ["__proto__", "constructor", "prototype"].includes(name))
     throw new Error("Invalid connector name")
   const url = server.url && URL.parse(server.url)
@@ -93,7 +100,7 @@ async function installConnector(name: string, server: { url?: string; command?: 
   )
     throw new Error("Use an HTTP(S) URL without embedded credentials or query parameters")
   if (server.command && !server.command[0]?.trim()) throw new Error("Missing MCP command")
-  const config = await resolveConfigPath(process.cwd())
+  const config = await resolveConfigPath(directory)
   const existing = await readFile(config, "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return "{}"
     throw error
@@ -109,7 +116,10 @@ async function installConnector(name: string, server: { url?: string; command?: 
       message: `Add ${name} to ${config}? ${url ? url.href : JSON.stringify(server.command)}`,
       initialValue: false,
     }))
-  if (accepted === true) await write(config, name, server)
+  if (accepted === true) {
+    await mkdir(directory, { recursive: true })
+    await write(config, name, server)
+  }
 }
 
 async function installPlugin(target: string, approved: boolean) {

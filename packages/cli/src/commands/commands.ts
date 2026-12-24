@@ -286,6 +286,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       params: {
         file: Argument.String("file"),
         review: Flag.Boolean("review").pipe(Flag.withDefault(false)),
+        global: Flag.Boolean("global").pipe(Flag.withDefault(false)),
         install: Flag.String("install").pipe(Flag.optional),
         list: Flag.Boolean("list").pipe(Flag.withDefault(false)),
       },

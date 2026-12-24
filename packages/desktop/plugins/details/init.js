@@ -306,7 +306,6 @@ module.exports = plugin.defineWindow((ctx) => {
 
     async function browseMarketplace() {
             const directory = Servers.Endpoint()?.sameMachine === true ? Sessions.Routed()?.directory : undefined;
-            if (!directory) return null;
             const Dialog = ctx.GetService("Dialog");
             const Process = ctx.GetService("Process");
             const file = await Dialog.PromptAsync({
@@ -317,7 +316,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const run = (action) => Process.RunAsync({
                 program: "opencode",
                 cwd: directory,
-                args: ["marketplace", action[0], ...action.slice(1), file.trim()],
+                args: ["marketplace", action[0], ...action.slice(1), ...(directory ? [] : ["--global"]), file.trim()],
                 timeout: 120,
             });
             try {
@@ -332,7 +331,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 });
                 const selected = items.find((item) => item.id === id);
                 if (!selected) return null;
-                if (!await Dialog.ConfirmAsync({ title: "Trust and install " + selected.label, body: selected.detail })) return null;
+                const scope = selected.label.startsWith("Plugin · ") ? "OpenCode plugin configuration" : directory || "Global OpenCode configuration";
+                if (!await Dialog.ConfirmAsync({ title: "Trust and install " + selected.label, body: selected.detail + "\n\n" + scope })) return null;
                 const result = await run(["--install", selected.id]);
                 if (!result.ok) throw new Error("Installation failed. Check the catalog entry and project configuration.");
                 await Dialog.AlertAsync({ title: "Installed", body: selected.label });
@@ -346,8 +346,6 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "marketplace",
         title: "Browse MCP and plugin marketplace",
         section: "general",
-        requiresSession: true,
-        enabled: () => ofProject(Sessions.Routed()) && Servers.Endpoint()?.sameMachine === true,
         run: browseMarketplace,
     });
 
@@ -355,13 +353,10 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "marketplace",
         title: "Marketplace",
         entries: [{ id: "marketplace", title: "Marketplace", keywords: "mcp plugins import catalog" }],
-        render: () => {
-            const ready = ofProject(Sessions.Routed()) && Servers.Endpoint()?.sameMachine === true;
-            return ui.col({ gap: 12 }, [
-                ui.text(ready ? "Browse a catalog of MCP connectors and plugins." : "Open a local project session to install entries."),
-                ui.button({ key: "marketplace-browse", text: "Browse catalog", disabled: !ready, onPress: browseMarketplace }),
-            ]);
-        },
+        render: () => ui.col({ gap: 12 }, [
+            ui.text("Browse a catalog of MCP connectors and plugins."),
+            ui.button({ key: "marketplace-browse", text: "Browse catalog", onPress: browseMarketplace }),
+        ]),
     });
 
     // The popover: the Extensions card. Each row shows its list beside the card (`list`).
