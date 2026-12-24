@@ -76,7 +76,8 @@ test("session export reports overlapping tool time and omits sensitive details o
   })
   for (const flags of [
     [],
-    ["--sanitize"],
+    ["--sanitize", "--require-tool", "private-tool"],
+    ["--require-tool", "read"],
     ["--compare", "ses_baseline"],
     ["--sanitize", "--compare", "ses_baseline"],
   ]) {
@@ -99,7 +100,7 @@ test("session export reports overlapping tool time and omits sensitive details o
       new Response(child.stderr).text(),
       child.exited,
     ])
-    expect(code, error).toBe(0)
+    expect(code, error).toBe(flags.includes("read") ? 1 : 0)
     const report = JSON.parse(output)
     if (flags.includes("--compare"))
       expect(report.delta).toMatchObject({ cost: 0.75, steps: 1, failedSteps: 0, busyMs: 14, changedFileCount: 1 })

@@ -977,9 +977,18 @@ describe("Permission", () => {
       const grant = { projectID: Project.ID.global, action: "bash", resources: ["pwd"] }
       yield* saved.add(grant)
       const { db } = yield* Database.Service
-      yield* db.update(PermissionTable).set({ time_updated: Date.now() - 120000 }).run()
+      yield* db
+        .update(PermissionTable)
+        .set({ time_updated: Date.now() - 120000 })
+        .run()
       const check = () => service.ask(assertion({ action: "bash", resources: ["pwd"], save: ["pwd"] }))
       expect((yield* check()).effect).toBe("allow")
+      expect(
+        yield* saved.list().pipe(Effect.provideService(PermissionSaved.ActionAges, new Map([["read", 0]]))),
+      ).toHaveLength(1)
+      expect(
+        yield* saved.list().pipe(Effect.provideService(PermissionSaved.ActionAges, new Map([["bash", 60000]]))),
+      ).toEqual([])
       const limited = () => saved.list().pipe(Effect.provideService(PermissionSaved.MaxAge, 60000))
       expect(yield* limited()).toEqual([])
       const pending = yield* check().pipe(Effect.provideService(PermissionSaved.MaxAge, 60000))

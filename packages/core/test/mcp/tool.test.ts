@@ -1,3 +1,4 @@
+import * as Pools from "@opencode/core/account-pools"
 import * as McpReceipt from "@opencode/core/tool/mcp-receipt"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { describe, expect } from "bun:test"
@@ -52,6 +53,22 @@ const setup = Effect.gen(function* () {
 const text = (value: string) => ({ type: "text" as const, text: value })
 
 describe("MCP tools", () => {
+  it.live("balances equivalent connectors and checks alternate permissions before dispatch", () =>
+    Effect.gen(function* () {
+      const { server, call, asked, place } = yield* setup
+      const invoke = (ids: string[]) =>
+        call("direct_echo").pipe(Effect.provideService(Pools.Config, JSON.stringify({ "mcp:direct": ids })))
+      const pool = ["direct", "fixture"]
+      yield* invoke(pool)
+      yield* invoke(pool)
+      yield* invoke(pool)
+      expect(asked.map((item) => item.action)).toEqual(["direct_echo", "direct_echo", "fixture_echo", "direct_echo"])
+      yield* place.mcp.disconnect("fixture")
+      yield* invoke(pool)
+      expect((yield* invoke(["fixture"])).status).toBe("error")
+      expect(server.seen.calls).toEqual(["echo", "echo", "echo", "echo"])
+    }),
+  )
   it.live("claims a write once without storing connector inputs or output", () =>
     Effect.gen(function* () {
       const { server, call } = yield* setup

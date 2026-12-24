@@ -19,6 +19,26 @@ export const MaxAge = Context.Reference<number | undefined>("@opencode/Permissio
   },
 })
 
+export const ActionAges = Context.Reference<ReadonlyMap<string, number>>("@opencode/PermissionSaved/ActionAges", {
+  defaultValue: () => {
+    const raw = process.env.OPENCODE_PERMISSION_ACTION_AGES_MS
+    if (raw === undefined) return new Map()
+    try {
+      const ages = JSON.parse(raw)
+      if (
+        ages &&
+        typeof ages === "object" &&
+        !Array.isArray(ages) &&
+        Object.values(ages).every((value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+      )
+        return new Map<string, number>(Object.entries(ages))
+    } catch {
+      // Invalid policy must never make saved approvals last longer.
+    }
+    return new Map([["*", 0]])
+  },
+})
+
 export const ID = PermissionSaved.ID
 export type ID = typeof ID.Type
 
@@ -26,6 +46,7 @@ export const Info = PermissionSaved.Info
 export type Info = typeof Info.Type
 
 export interface ListInput {
+  readonly requestedAction?: string
   readonly projectID?: Project.ID
 }
 
@@ -73,9 +94,20 @@ const layer = Layer.effect(
         .all()
         .pipe(Effect.orDie)
       const age = yield* MaxAge
-      if (age === undefined) return rows.map(info)
+      const ages = yield* ActionAges
+      if (age === undefined && !ages.size) return rows.map(info)
       const now = Date.now()
-      return rows.filter((row) => row.time_updated <= now && now - row.time_updated < age).map(info)
+      return rows
+        .filter((row) => {
+          const limit = Math.min(
+            age ?? Infinity,
+            ages.get("*") ?? Infinity,
+            ages.get(row.action) ?? Infinity,
+            ages.get(input?.requestedAction ?? row.action) ?? Infinity,
+          )
+          return row.time_updated <= now && now - row.time_updated < limit
+        })
+        .map(info)
     })
 
     const add = Effect.fn("PermissionSaved.add")(function* (input: AddInput) {

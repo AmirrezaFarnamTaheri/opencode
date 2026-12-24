@@ -493,6 +493,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
       params: {
+        expectHead: Flag.String("expect-head").pipe(
+          Flag.withDescription("Require this full Git commit in the current local checkout"),
+          Flag.optional,
+        ),
         expectDirectory: Flag.String("expect-directory").pipe(
           Flag.withDescription("Abort if the resolved session is in another directory"),
           Flag.optional,
@@ -602,6 +606,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
             session: Argument.String("session").pipe(
               Argument.withDescription("Session ID to export"),
               Argument.optional,
+            ),
+            requireTool: Flag.String("require-tool").pipe(
+              Flag.withDescription("Exit unsuccessfully unless the last recorded call of this tool completed"),
+              Flag.optional,
             ),
             compare: Flag.String("compare").pipe(
               Flag.withDescription("Compare the session receipt with a baseline session ID"),

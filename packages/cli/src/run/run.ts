@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { sameDirectory } from "@opencode/util/path"
 import { review, executeReviewed } from "./workflow"
 import { Service, type Endpoint } from "@opencode/client/effect/service"
@@ -19,6 +20,7 @@ import { errorMessage } from "../util/error"
 export type RunCommandInput = {
   server: ServerConnection.Resolved
   preview?: boolean
+  expectHead?: string
   expectDirectory?: string
   workflow?: string
   recoverWorkflow?: string
@@ -68,6 +70,7 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.worktree !== undefined && (input.continue || input.session))
     fail("--worktree starts a new session and cannot be combined with --continue or --session")
   const directory = process.cwd()
+  if (input.expectHead !== undefined && input.worktree !== undefined) fail("--expect-head cannot guard a new worktree")
   if (input.expectDirectory !== undefined && input.worktree !== undefined)
     fail("--expect-directory cannot guard a newly created worktree")
   if ((input.approveWorkflow !== undefined || input.recoverWorkflow !== undefined) && input.workflow === undefined)
@@ -116,6 +119,7 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
       agent: input.agent ?? session?.agent ?? null,
       autoApprove: Boolean(input.auto),
       attachments: input.file.map((file) => path.resolve(directory, file)),
+      localGit: sameDirectory(session?.location.directory ?? directory, directory) ? checkout() : undefined,
       previousOutcome: session?.outcome,
       previousCost: session?.cost,
     }
@@ -208,7 +212,43 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
   return target.session.id
 }
 
+function git(...args: string[]) {
+  try {
+    return execFileSync("git", ["--no-optional-locks", ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trimEnd()
+  } catch {
+    return undefined
+  }
+}
+
+function checkout() {
+  const head = git("rev-parse", "--verify", "HEAD")
+  if (!head) return
+  const files = git(
+    "-c",
+    "core.fsmonitor=false",
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--no-renames",
+    "--ignore-submodules=all",
+  )
+    ?.split("\0")
+    .filter(Boolean)
+  return { head, branch: git("symbolic-ref", "--short", "HEAD"), count: files?.length, changes: files?.slice(0, 100) }
+}
+
 function checkDirectory(input: RunCommandInput, actual: string) {
+  if (
+    input.expectHead !== undefined &&
+    (!sameDirectory(actual, process.cwd()) ||
+      (!input.server.service && !input.server.standalone) ||
+      input.expectHead !== git("rev-parse", "--verify", "HEAD"))
+  )
+    throw new Error("--expect-head requires the current local session directory at the reviewed commit.")
   if (input.expectDirectory !== undefined && !sameDirectory(path.resolve(input.expectDirectory), actual))
     throw new Error("Session directory differs from --expect-directory. Preview the session before continuing.")
 }

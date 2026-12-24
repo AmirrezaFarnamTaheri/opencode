@@ -67,6 +67,7 @@ export async function review(input: RunCommandInput, file: string) {
     title: input.title,
     archived: !!input.archived,
     directory: process.cwd(),
+    expectHead: input.expectHead,
     model: input.model,
     agent: input.agent,
     steps,

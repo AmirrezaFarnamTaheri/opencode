@@ -246,9 +246,9 @@ const layer = Layer.effect(
     }).pipe(Effect.uninterruptible)
     yield* Effect.addFinalizer(() => close)
 
-    const savedPolicy = Effect.fnUntraced(function* () {
+    const savedPolicy = Effect.fnUntraced(function* (requestedAction: string) {
       return PermissionPolicy.fromRules(
-        (yield* saved.list({ projectID: location.project.id })).map(
+        (yield* saved.list({ projectID: location.project.id, requestedAction })).map(
           (item): Permission.Rule => ({
             action: item.action,
             resource: item.resource,
@@ -306,7 +306,7 @@ const layer = Layer.effect(
       const policy = ManagedPolicy.toolPolicy(statements, input, evaluationOptions)
       if (policy?.effect === "deny") return { effect: "deny" as const, message: policy.message, policy: base }
       const saveDenied = ManagedPolicy.saveDenied(statements, input, evaluationOptions)
-      const effective = saveDenied ? base : PermissionPolicy.fallback(base, yield* savedPolicy())
+      const effective = saveDenied ? base : PermissionPolicy.fallback(base, yield* savedPolicy(input.action))
       const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, evaluationOptions)
       const event = yield* hooks.trigger("permission", "evaluate", {
         sessionID: input.sessionID,

@@ -1,3 +1,4 @@
+import * as Pools from "../account-pools.js"
 import * as McpReceipt from "./mcp-receipt.js"
 export * as McpTool from "./mcp.js"
 
@@ -103,16 +104,27 @@ export const layer = Layer.effect(
                 output: (tool.outputSchema ?? {}) as JsonSchema.JsonSchema,
                 execute: (input, context) =>
                   Effect.gen(function* () {
-                    yield* permission.assert({
-                      action: name(tool.server, tool.name),
-                      resources: ["*"],
-                      save: ["*"],
-                      metadata: { input: input ?? {} },
-                      ...Permission.invocation(context),
+                    const authorize = (server: string) =>
+                      permission.assert({
+                        action: name(server, tool.name),
+                        resources: ["*"],
+                        save: ["*"],
+                        metadata: { input: input ?? {} },
+                        ...Permission.invocation(context),
+                      })
+                    yield* authorize(tool.server)
+                    const raw = yield* Pools.Config
+                    const ids = yield* Effect.try({
+                      try: () => Pools.members(raw, "mcp:" + tool.server),
+                      catch: () => new ToolFailure({ message: "Invalid OPENCODE_ACCOUNT_POOLS" }),
                     })
+                    const server = ids && !view ? yield* mcp.routeTool(tool, ids) : tool.server
+                    if (!server)
+                      return yield* new ToolFailure({ message: "No compatible connector in pool for " + tool.server })
+                    if (server !== tool.server) yield* authorize(server)
                     const request = mcp
                       .callTool({
-                        server: tool.server,
+                        server,
                         name: tool.name,
                         args: (input ?? {}) as Record<string, unknown>,
                         sessionID: context.sessionID,

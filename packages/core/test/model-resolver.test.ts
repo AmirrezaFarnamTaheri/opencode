@@ -12,6 +12,7 @@ import { Integration } from "@opencode/core/integration"
 import { Compatibility, ID, Info, Model, VariantID } from "@opencode/core/model"
 import { Provider } from "@opencode/core/provider"
 import { Variant } from "@opencode/core/variant"
+import * as Pools from "@opencode/core/account-pools"
 import { ModelResolver } from "@opencode/core/model-resolver"
 import { AISDK } from "@opencode/core/aisdk"
 import { Npm } from "@opencode/util/npm"
@@ -533,8 +534,10 @@ describe("ModelResolver", () => {
     const integrations = (
       active: Integration.Interface["connection"]["active"] = unused,
       resolve: Integration.Interface["connection"]["resolve"] = unused,
+      get: Integration.Interface["get"] = unused,
     ) =>
       Layer.mock(Integration.Service, {
+        get,
         revision: () => 0,
         connection: {
           active,
@@ -647,6 +650,40 @@ describe("ModelResolver", () => {
         ),
       ),
     )
+
+    it.effect("rotates eligible saved credentials and refuses an exhausted pool", () => {
+      const ids = [Credential.ID.create(), Credential.ID.create()]
+      const info = Integration.Info.make({
+        id: Integration.ID.make("acme-ai"),
+        name: "Acme",
+        methods: [],
+        connections: ids.map((id) => ({ type: "credential" as const, id, label: id, method: "key" as const })),
+      })
+      return Effect.gen(function* () {
+        const resolver = yield* ModelResolver.Service
+        const invoke = (pool: string[]) =>
+          resolver
+            .resolveModel(native[0])
+            .pipe(Effect.provideService(Pools.Config, JSON.stringify({ "provider:acme-ai": pool })))
+        const used = yield* Effect.forEach([1, 2, 3], () =>
+          invoke(["missing", ...ids]).pipe(Effect.map((item) => item.credentialID)),
+        )
+        expect(used).toEqual([...ids, ids[0]])
+        expect(yield* Effect.flip(invoke(["missing"]))).toBeInstanceOf(Integration.AuthorizationError)
+      }).pipe(
+        Effect.provide(
+          resolverLayer({
+            provider: acmeProvider({ experimental: {} }),
+            identities: identities(unused),
+            integrations: integrations(
+              unused,
+              () => Effect.succeed(Credential.Key.make({ type: "key", key: "fixture" })),
+              () => Effect.succeed(info),
+            ),
+          }),
+        ),
+      )
+    })
 
     it.effect("refuses a connection removed between account selection and dispatch", () =>
       Effect.gen(function* () {

@@ -21,6 +21,7 @@ export default Runtime.handler(Commands.commands.run, (input) =>
           server,
           message: [...input.message],
           preview: input.preview,
+          expectHead: Option.getOrUndefined(input.expectHead),
           expectDirectory: Option.getOrUndefined(input.expectDirectory),
           workflow: Option.getOrUndefined(input.workflow),
           recoverWorkflow: Option.getOrUndefined(input.recoverWorkflow),

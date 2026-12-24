@@ -69,6 +69,14 @@ export default Runtime.handler(
           })
       if (!sessionID) return
       const baselineID = Option.getOrUndefined(input.compare)
+      const required = Option.getOrUndefined(input.requireTool)
+      const verify = (data: Parameters<typeof receipt>[0]) => {
+        if (required === undefined) return
+        const call = receipt(data, false).tools.calls?.findLast((item) => item.name === required)
+        if (call?.status === "completed") return
+        process.stderr.write("Required tool has no completed final call." + EOL)
+        process.exitCode = 1
+      }
       const exportData = (sessionID: string) =>
         Effect.tryPromise({
           try: (signal) => client.experimental.session.export({ sessionID, sanitize: input.sanitize }, { signal }),
@@ -78,6 +86,7 @@ export default Runtime.handler(
         const [baselineData, currentData] = yield* Effect.all([exportData(baselineID), exportData(sessionID)], {
           concurrency: 2,
         })
+        verify(currentData)
         const baseline = receipt(baselineData, input.sanitize)
         const current = receipt(currentData, input.sanitize)
         const before = new Map(baseline.tools.byTool?.map((row) => [row.name, row]))
@@ -100,7 +109,10 @@ export default Runtime.handler(
         return
       }
       const data = yield* exportData(sessionID)
-      process.stdout.write(JSON.stringify(input.receipt ? receipt(data, input.sanitize) : data, null, 2) + EOL)
+      verify(data)
+      process.stdout.write(
+        JSON.stringify(input.receipt || required !== undefined ? receipt(data, input.sanitize) : data, null, 2) + EOL,
+      )
     }).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {

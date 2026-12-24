@@ -3,41 +3,41 @@
 Source: Hermes fork main `7924aba5f7d`, compared with NousResearch main `6875b4abf467`.
 The range contains 162 commits, including 125 non-merge commits. The roadmap below
 tracks the capabilities separately from the fixes and refactors in that range.
-Target: OpenCode dev `e6a12c267125`.
+Target: OpenCode dev `07c65373387c`.
 
 ## Desktop roadmap
 
 | #   | Hermes feature                | OpenCode entry point and port status                                                                                                                                                                                                    |
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 01  | Route preview                 | Run --preview reports requested and inherited choices. Server-resolved defaults and desktop override review remain open. |
-| 02  | Scope and change preview      | Run --preview lists directory and attachments. A consolidated change preview remains open. |
+| 02  | Scope and change preview      | Run --preview lists directory and attachments. Local Git previews include branch, commit and up to 100 changed paths. |
 | 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Retry reasons remain open. |
-| 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Tool-level deduplication remains open. |
+| 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Opt-in MCP write claims reject repeated call identities. |
 | 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
 | 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. In-flight reservations remain open. |
 | 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop parity remains open. |
-| 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. Verification target assertions remain open. |
+| 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. CLI --require-tool checks the final matching call. |
 | 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. Interactive recovery remains open. |
 | 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. The CLI can list, edit, share, withdraw and forget notes. |
-| 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Interactive recall inspection remains open.                                                                                 |
+| 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Project notes recall exposes matches and provenance.                                                                                 |
 | 12  | Tool readiness                | Readiness reports MCP states and user skills. Automatic cleanup remains open. |
-| 13  | Permission grants             | Server can limit saved approval age per project. Per-action expiry and external effect receipts remain open. |
+| 13  | Permission grants             | Server can limit saved approval age per project. Per-action limits and MCP dispatch receipts are available. |
 | 14  | Market review                 | Skill review stages and rolls back user SKILL.md revisions. Multi-file packages and translated market listings remain open. |
 | 15  | Routine reliability           | Readiness shows overdue and skipped routines and offers explicit manual dispatch for active idle routines. |
-| 16  | Branch comparison and resume  | Session export --compare reports baseline differences. Safe branch resume remains open. |
+| 16  | Branch comparison and resume  | Session export --compare reports baseline differences. Local --expect-directory and --expect-head guard resume and fork. |
 | 17  | Reviewed workflows            | Workflow digests bind ordered prompts and the requested route. Local journals prevent repeat claims. Desktop editing remains open. |
 | 18  | Diagnostics                   | Session inspect --sanitize omits identifiers. Desktop receipt export omits names, paths and transcript content. |
 | 19  | Code navigation               | Dependency map follows local JavaScript and TypeScript imports. Other language analyzers remain open. |
 | 20  | Performance trends            | CLI and desktop measure overlapping tool time. CLI compares per-tool durations and failures between sessions. |
-| 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. Offline web citations and evidence browsing remain open. |
+| 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. CLI links index assistant citations. Desktop exports a private evidence index. Offline source snapshots remain open. |
 
 ## Other fork changes
 
 - Subscription accounts and provider admission (`26df4506081`, `2d5e8df98dc`, `771b571e4ff`)
-  need native OpenCode identity and request-dispatch changes, including lifecycle checks per provider.
+  use native OpenCode credential refresh and opt-in rotation. Live lifecycle verification needs provider accounts.
   Hermes CLI account directories and sign-in state belong to Hermes.
 - Durable connector receipts, scoped grants, skill rollback and autonomous budgets (`18f995177fe`,
-  `5be07884c1e`) require real OpenCode action and recovery integration.
+  `5be07884c1e`) are implemented within the limits below.
 - Windows runtime, installer, test-harness and performance fixes are implementation-specific.
   Reproduce the corresponding OpenCode issue before importing any algorithm or maintenance change.
 
@@ -239,3 +239,45 @@ plugin. Use `--hide ID` to leave it enabled while hiding its listing. Filter
 with `--favorites-only`, inspect hidden entries with `--show-hidden`, or clear
 a preference with `--reset ID`. Preferences stay on the local machine and
 apply to the same target across projects.
+
+## Account and connector rotation
+
+Set OPENCODE_ACCOUNT_POOLS on the server to a JSON object and restart the server.
+Use the integration and credential IDs from unsanitized `auth list --health`.
+For MCP, configure separate remote server names with independent credentials.
+Only group accounts that have the same data access and billing authorization.
+
+```json
+{
+  "provider:openai": ["<credential ID A>", "<credential ID B>"],
+  "mcp:docs": ["docs", "docs-secondary"]
+}
+```
+
+Provider selection advances on model resolution within each resolver. Key and OAuth
+entries are eligible. External credentials, named identities, shared sign-ins and
+accounts marked as requiring authentication are excluded from selection. Explicit
+provider identities retain precedence. Each configured pool overrides the default
+selection without changing the saved account. Empty or unavailable pools fail closed.
+
+Model-issued MCP tools rotate across connected remote aliases with identical URLs
+and tool definitions. Alternate calls require permission under both names. Attached
+clients and app views do not participate. Configure each logical name you want to
+balance. A direct call to an unlisted alias still uses that alias. No failed call is
+automatically replayed by the pool. Counters are local and reset on restart.
+
+## Review and verification
+
+Use `run --preview` in the local checkout to see Git status, excluding submodules.
+Pass the full commit to `--expect-head` when running against a local service or
+standalone server. This checks HEAD, not uncommitted content. Workflow digests
+also bind that option. The check cannot protect against later concurrent edits.
+
+`session export SESSION --require-tool NAME --sanitize` prints a receipt and exits
+with status 1 if the last matching call is missing, unfinished or failed.
+Completion alone does not establish that the tool verified the desired result.
+
+Set OPENCODE_PERMISSION_ACTION_AGES_MS on the server to a JSON map such as
+`{"bash":60000,"edit":0}` to limit saved approvals by action. Zero disables reuse.
+The shortest of the global, wildcard, saved rule and requested action limits wins.
+Malformed policy disables reuse of saved approvals.
