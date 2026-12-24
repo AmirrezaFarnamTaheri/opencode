@@ -67,7 +67,19 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
             if (cursor) cursors.add(cursor)
           } while (cursor)
         }
-        return { running: sessions.filter((row) => row.running).length, sessions }
+        const target = sessions[0]
+        const compact =
+          input.compactIfNeeded &&
+          target.context?.atTrigger === true &&
+          !active[root.id] &&
+          !target.approvals &&
+          !target.queued
+        if (compact) await client.session.compact({ sessionID: root.id }, { signal })
+        return {
+          compactionRequested: input.compactIfNeeded ? compact : undefined,
+          running: sessions.filter((row) => row.running).length,
+          sessions,
+        }
       },
       catch: (cause) => cause,
     })
