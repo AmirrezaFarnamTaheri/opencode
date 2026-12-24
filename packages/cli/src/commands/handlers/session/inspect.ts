@@ -29,11 +29,7 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
               .contextUsage({ sessionID, includeText: false }, { signal })
               .catch(() => undefined),
           ])
-          const transfer = input.retries
-            ? await client.experimental.session.export({ sessionID, sanitize: input.sanitize }, { signal })
-            : undefined
-          const latest = transfer?.messages.findLast((message) => message.type === "assistant")
-          const retry = latest?.type === "assistant" ? latest.retry : undefined
+          const retry = input.retries ? usage?.lastRetry : undefined
           const window = usage?.window
           sessions.push({
             index: sessions.length,
@@ -42,7 +38,12 @@ export default Runtime.handler(Commands.commands.session.commands.inspect, (inpu
             projectID: input.sanitize ? undefined : info.projectID,
             running: active[sessionID]?.type === "running",
             retry: retry
-              ? { attempt: retry.attempt, at: retry.at, reason: input.sanitize ? undefined : retry.error }
+              ? {
+                  attempt: retry.attempt,
+                  at: retry.at,
+                  active: active[sessionID]?.type === "running" && retry.at > Date.now(),
+                  reason: input.sanitize ? undefined : retry.error,
+                }
               : undefined,
             approvals: permissions.length,
             queued: inbox.length,

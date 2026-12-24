@@ -197,9 +197,12 @@ pub fn reconnect_with_tokens() -> Result<(Server, (u64, u64)), String> {
 /// official Desktop's CLI (mirroring official Desktop's `ctx.cli` in
 /// `packages/gui-plugins/src/pairing/main.ts:76-81`).
 pub fn resolve_cli_command() -> (Option<Vec<String>>, BTreeMap<String, String>) {
-    let (_, isolated) = server_flags();
-    let env = shell_env::service_env(isolated);
+    let (reuse, isolated) = server_flags();
+    let mut env = shell_env::service_env(isolated);
     let command = cli::resolve(&env, isolated).ok().map(|c| c.command).filter(|c| !c.is_empty());
+    if reuse && let Some(file) = registration_file(reuse, isolated, Some(&env)) {
+        env.insert("OPENCODE_DESKTOP_CLI_REGISTRATION".to_owned(), file.to_string_lossy().into_owned());
+    }
     (command, env)
 }
 

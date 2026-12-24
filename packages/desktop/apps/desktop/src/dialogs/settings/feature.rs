@@ -96,7 +96,9 @@ impl App {
         if !crate::servers::has_local_server_slot() {
             return;
         }
-        if !disabled && crate::servers::local_server_forced_disabled() {
+        if (disabled && crate::servers::local_server_forced_enabled())
+            || (!disabled && crate::servers::local_server_forced_disabled())
+        {
             return;
         }
         tx.instant();

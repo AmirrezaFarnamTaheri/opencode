@@ -426,7 +426,9 @@ export function configured(options?: Options) {
                         const ids = new Set<Event.ID>()
                         for (const [index, item] of items.entries()) {
                           const seq = firstSeq + index
-                          if (persist) {
+                          // The session activity view reads retry history even when full event retention is disabled.
+                          const retain = persist || item.definition.type === SessionEvent.RetryScheduled.type
+                          if (retain) {
                             if (ids.has(item.event.id))
                               yield* Effect.die(
                                 new InvalidDurableEventError({
@@ -456,7 +458,7 @@ export function configured(options?: Options) {
                             yield* projector(event)
                           }
                           if (item.commit) yield* item.commit(seq)
-                          if (persist)
+                          if (retain)
                             rows.push({
                               id: event.id,
                               aggregate_id: aggregateID,
@@ -478,7 +480,7 @@ export function configured(options?: Options) {
                           })
                           .run()
                           .pipe(Effect.orDie)
-                        if (persist) yield* db.insert(EventTable).values(rows).run().pipe(Effect.orDie)
+                        if (rows.length) yield* db.insert(EventTable).values(rows).run().pipe(Effect.orDie)
                         return { events: queued, route }
                       }),
                     { behavior: "immediate" },
@@ -538,9 +540,7 @@ export function configured(options?: Options) {
                 }),
               )
             if (definition.durable) {
-              const committed = yield* publishDurableEvents([
-                { definition, event: event as Event.Payload, commit },
-              ])
+              const committed = yield* publishDurableEvents([{ definition, event: event as Event.Payload, commit }])
               return (committed[0] ?? event) as Event.Payload<D>
             }
             const route = yield* prepareRoutes([event as Event.Payload])

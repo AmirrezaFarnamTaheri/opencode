@@ -642,7 +642,7 @@ fn no_server_home(s: &App, p: &Pal) -> El {
             .build(kit)
             .key("no-server-add")
     });
-    let disable_local = (local && crate::servers::has_local_server_slot()).then(|| {
+    let disable_local = (local && crate::servers::has_local_server_slot() && !crate::servers::local_server_forced_enabled()).then(|| {
         crate::widgets::button(t!("rune.server.menu.disableLocal"), ButtonVariant::GhostMuted)
             .on_press(|s: &mut App, tx: &mut Tx| s.set_disable_local_server(true, tx))
             .build(kit)

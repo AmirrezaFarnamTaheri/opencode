@@ -69,9 +69,9 @@ async function isolated<T>(key: string, work: (cwd: string) => Promise<T>) {
 export async function login(binary: string, signal: AbortSignal) {
   const key = "agy-local-" + randomUUID()
   await mkdir(Global.Path.data, { recursive: true, mode: 0o700 })
-  const { env } = await account(key, true)
+  const { env, args } = await account(key, true)
   return isolated(key, async (cwd) => {
-    const child = spawn(binary, ["login", "--no-browser"], {
+    const child = spawn(binary, [...args, "--login"], {
       cwd,
       env,
       windowsHide: true,
@@ -121,20 +121,16 @@ export async function login(binary: string, signal: AbortSignal) {
           if ((await exit) !== 0)
             throw new Error("Antigravity rejected the code. Start sign-in again and paste the new code.")
           await account(key)
-          const status = await exec(binary, ["login", "--status"], {
+          const models = await session(
+            binary,
+            key,
             cwd,
-            env,
-            signal: completionSignal,
-            windowsHide: true,
-            timeout: 10000,
-          }).catch(() => {
-            throw new Error("Antigravity could not confirm the signed-in account")
+            AbortSignal.any([completionSignal, AbortSignal.timeout(15000)]),
+          ).catch(() => {
+            throw new Error("Antigravity could not confirm the signed-in ACP account")
           })
-          const match = /Signed in as ([^@\s]+)@([\w.-]+)/i.exec(status.stdout + status.stderr)
-          const label = match
-            ? match[1] + (match[2].toLowerCase() === "gmail.com" ? "" : "@" + match[2])
-            : "Google · " + key.slice(-6)
-          return { key, label }
+          if (!models.length) throw new Error("Antigravity returned no models for the signed-in account")
+          return { key, label: "Google � " + key.slice(-6) }
         } finally {
           completionSignal.removeEventListener("abort", close)
         }

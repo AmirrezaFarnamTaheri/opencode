@@ -1,3 +1,4 @@
+import { SessionContextUsage } from "@opencode/core/session/context-usage"
 import * as Budget from "@opencode/core/session/budget"
 import { Clock } from "effect"
 import { describe, expect, test } from "bun:test"
@@ -7856,6 +7857,11 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[1]?.messages).toMatchObject([
       { role: "user", content: [{ type: "text", text: "Continue after rate limit" }] },
     ])
+    const { db } = yield* Database.Service
+    expect(yield* SessionContextUsage.latestRetry(db, sessionID)).toMatchObject({
+      attempt: 2,
+      error: { type: "provider.rate-limit" },
+    })
     expect(yield* recordedEventTypes(sessionID)).toContain("session.retry.scheduled.1")
     expect(yield* s.context).toMatchObject([
       Expected.user("Continue after rate limit"),

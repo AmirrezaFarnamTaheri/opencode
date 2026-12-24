@@ -3397,6 +3397,7 @@ export type SessionContextUsageInfo = {
   throughSeq: number
   compacted: boolean
   compactionCount: number
+  lastRetry?: SessionMessageAssistantRetry
   savedApprovalPolicy?: { globalMs: number | null; actionMs: { [x: string]: number } }
   budget?: {
     limit: number | "Infinity" | "-Infinity" | "NaN"

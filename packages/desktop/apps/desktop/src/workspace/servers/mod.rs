@@ -131,6 +131,14 @@ pub fn local_server_forced_disabled() -> bool {
     has_local_server_slot() && no_local_server_override()
 }
 
+/// Whether the launch options force the local server on.
+pub fn local_server_forced_enabled() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return has_local_server_slot() && !no_local_server_override() && cli_flag("--local-server");
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
 /// Whether the local "This computer" server is currently disabled (by CLI/env override, persisted
 /// `Settings::disable_local_server`, or the synchronized boot marker before SQLite loads).
 pub fn local_server_disabled() -> bool {
@@ -140,8 +148,7 @@ pub fn local_server_disabled() -> bool {
     if no_local_server_override() {
         return true;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if cli_flag("--local-server") {
+    if local_server_forced_enabled() {
         return false;
     }
     #[cfg(not(target_arch = "wasm32"))]

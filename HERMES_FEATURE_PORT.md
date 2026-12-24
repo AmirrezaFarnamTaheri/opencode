@@ -11,7 +11,7 @@ Target: OpenCode dev `1df3dca34ca8`.
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 01 | Route preview | Desktop previews the current composer override and source labels. Full parity with server admission and agent defaults still needs validation. |
 | 02 | Scope and change preview | Desktop review displays the session directory, Git branch, HEAD, changed paths and truncation. CLI preview accepts attachment paths. Desktop composer attachment inventory remains open. |
-| 03 | Activity and wait reasons | Desktop activity shows running and idle sessions, approval counts, queued inputs and the last recorded retry. Live retry countdown remains open. |
+| 03 | Activity and wait reasons | Desktop activity shows running and idle sessions, approval counts, queued inputs and the last recorded retry. New retries are retained separately from assistant state. The activity panel marks a pending retry while its scheduled time is in the future and the session is running. |
 | 04 | Failed-step recovery | Desktop reviews the original workflow digest and recovery checkpoint before submission. The CLI forks before recovery and blocks reuse of a claimed digest. |
 | 05 | Account and allowance clarity | Settings lists the three distinct Google connection methods and offers account selection and management. Private health reports show the saved default and configured pool. Live two-account and allowance checks remain open. |
 | 06 | Budget and cost | Desktop activity shows recorded cost, limits, active reservations, estimates and admission status. Reservations are in-process. The Orchestrator uses stateless generation. |
@@ -341,8 +341,8 @@ After connecting, use the account menu on the Antigravity provider row to add,
 select, rename or remove an account. OpenCode
 uses the installed Antigravity CLI, its own Google sign-in, and its ACP model
 catalog. When the browser shows the Antigravity authorization code, paste it
-into the OpenCode connection dialog. Each new sign-in uses an isolated CLI
-home. Existing primary CLI references remain usable. Shared Google sessions
+into the OpenCode connection dialog. Sign-in and model discovery use the same
+isolated ACP home. OpenCode registers the account after ACP returns its models. Existing primary CLI references remain usable. Shared Google sessions
 cannot be registered as additional accounts. The Google AI Ultra connection still uses Google's
 separate plan eligibility check.
 

@@ -3350,6 +3350,8 @@ pub struct SessionContextUsageInfo {
     pub compacted: bool,
     #[serde(rename = "compactionCount")]
     pub compaction_count: i64,
+    #[serde(rename = "lastRetry", default, skip_serializing_if = "Option::is_none")]
+    pub last_retry: Option<SessionMessageAssistantRetry>,
     #[serde(rename = "savedApprovalPolicy", default, skip_serializing_if = "Option::is_none")]
     pub saved_approval_policy: Option<SessionContextUsageInfoSavedApprovalPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

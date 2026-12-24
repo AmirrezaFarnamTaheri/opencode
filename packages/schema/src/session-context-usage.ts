@@ -147,6 +147,7 @@ export const Info = Schema.Struct({
   throughSeq: NonNegativeInt,
   compacted: Schema.Boolean,
   compactionCount: NonNegativeInt,
+  lastRetry: SessionMessage.AssistantRetry.pipe(optional),
   savedApprovalPolicy: Schema.Struct({
     globalMs: Schema.NullOr(NonNegativeInt),
     actionMs: Schema.Record(Schema.String, NonNegativeInt),

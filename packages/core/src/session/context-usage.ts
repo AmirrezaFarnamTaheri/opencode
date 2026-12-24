@@ -9,12 +9,15 @@ import type { SessionContextUsage as SCU } from "@opencode/schema/session-contex
 import { Global } from "@opencode/util/global"
 import { isRecord } from "@opencode/util/record"
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
-import { Effect, Option, Schema } from "effect"
+import { DateTime, Effect, Option, Schema } from "effect"
 import { CodeModeCatalog } from "../codemode/catalog.js"
 import { CodeModeInstructions } from "../codemode/instructions.js"
 import { Config } from "../config.js"
 import { MaxAge, ActionAges } from "../permission/saved.js"
 import * as Budget from "./budget.js"
+import { EventTable } from "../event/sql.js"
+import { Event } from "@opencode/schema/event"
+import { SessionEvent } from "@opencode/schema/session-event"
 import { DatabaseBatch } from "../database/batch.js"
 import { Database } from "../database/database.js"
 import { Instructions } from "../instructions/index.js"
@@ -923,10 +926,38 @@ const loadAndPrepare = Effect.fnUntraced(function* (sessionID: SessionSchema.ID,
   }
 })
 
+export const latestRetry = Effect.fnUntraced(function* (db: Db, sessionID: SessionSchema.ID) {
+  const row = yield* db
+    .select({ data: EventTable.data })
+    .from(EventTable)
+    .where(
+      and(
+        eq(EventTable.aggregate_id, sessionID),
+        eq(
+          EventTable.type,
+          Event.versionedType(SessionEvent.RetryScheduled.type, SessionEvent.RetryScheduled.durable.version),
+        ),
+      ),
+    )
+    .orderBy(desc(EventTable.seq))
+    .limit(1)
+    .get()
+    .pipe(Effect.orDie)
+  if (!row) return
+  const retry = Schema.decodeUnknownOption(SessionEvent.RetryScheduled.data)(row.data)
+  if (Option.isNone(retry)) return
+  return SessionMessage.AssistantRetry.make({
+    attempt: retry.value.attempt,
+    at: DateTime.makeUnsafe(retry.value.at),
+    error: retry.value.error,
+  })
+})
+
 export const get = Effect.fn("SessionContextUsage.get")(function* (
   input: Input,
 ): Effect.fn.Return<SCU.Info, SessionErrors.NotFoundError | SessionErrors.MessageDecodeError, Database.Service> {
   const p = yield* loadAndPrepare(input.sessionID, input.includeText === true)
+  const { db } = yield* Database.Service
   const limits = yield* resolveWindowLimits(p.model)
   const attr = attributeEpoch(p.items, p.prompt, input.topItems ?? 12)
   const system = p.prompt.system.map(({ label, source, chars, tokens, text }) => ({
@@ -952,7 +983,8 @@ export const get = Effect.fn("SessionContextUsage.get")(function* (
       globalMs: (yield* MaxAge) ?? null,
       actionMs: Object.fromEntries(yield* ActionAges),
     },
-    budget: yield* Budget.status((yield* Database.Service).db, input.sessionID),
+    lastRetry: yield* latestRetry(db, input.sessionID),
+    budget: yield* Budget.status(db, input.sessionID),
     estimatedTotal: attr.estimatedTotal,
     window,
     cache: attr.cache,
