@@ -173,7 +173,7 @@ record step indices and session IDs without prompt text.
 If a step ends unconfirmed, check its session for external effects first.
 Add `--recover-workflow DIGEST` to the preview and execution commands, using
 the failed attempt's digest for recovery and the new digest for approval.
-Recovery starts at the unconfirmed step in the same idle session. It can repeat
+Recovery forks the original session and starts at the unconfirmed step. It can repeat
 effects from that step. A crash that left only a started record requires manual
 inspection and cannot be retried by this command.
 
@@ -254,7 +254,7 @@ Only group accounts that have the same data access and billing authorization.
 }
 ```
 
-Provider selection advances on model resolution within each resolver. Key and OAuth
+Provider selection advances on model resolution within each resolver. Copilot pooling requires credential-specific endpoints and is disabled. Key and OAuth
 entries are eligible. External credentials, named identities, shared sign-ins and
 accounts marked as requiring authentication are excluded from selection. Explicit
 provider identities retain precedence. Each configured pool overrides the default
