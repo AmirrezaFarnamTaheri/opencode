@@ -17,7 +17,7 @@ pub const EXPORT_RECEIPT: &str = "export:receipt";
 pub const EXPORT_JSON: &str = "export:json";
 pub const EXPORT_MARKDOWN: &str = "export:markdown";
 
-/// What an export writes: the existing JSON payload or the TUI's full Markdown transcript.
+/// Full session data, an aggregate receipt, or the Markdown transcript.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportFormat {
     Json,
@@ -232,6 +232,16 @@ fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: 
 
 fn render_receipt(info: &serde_json::Value, messages: &[serde_json::Value]) -> String {
     let steps: Vec<_> = messages.iter().filter(|message| message["type"] == "assistant").collect();
+    let failed_steps = steps.iter().filter(|step| !step["error"].is_null() || step["finish"] == "error").count();
+    let retries = steps.iter().filter(|step| !step["retry"].is_null()).count();
+    let files: std::collections::HashSet<_> = steps.iter()
+        .flat_map(|step| step["snapshot"]["files"].as_array().into_iter().flatten())
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    let compactions: Vec<_> = messages.iter()
+        .filter(|message| message["type"] == "compaction")
+        .map(|message| &message["status"])
+        .collect();
     let mut succeeded = 0;
     let mut failed = 0;
     let mut unfinished = 0;
@@ -251,9 +261,9 @@ fn render_receipt(info: &serde_json::Value, messages: &[serde_json::Value]) -> S
         }
     }
     intervals.sort_unstable();
-    let (mut busy, mut cumulative, mut until) = (0, 0, 0);
+    let (mut busy, mut cumulative, mut until) = (0u64, 0u64, 0u64);
     for &(start, end) in &intervals {
-        cumulative += end - start;
+        cumulative = cumulative.saturating_add(end - start);
         busy += end.saturating_sub(start.max(until));
         until = until.max(end);
     }
@@ -262,6 +272,10 @@ fn render_receipt(info: &serde_json::Value, messages: &[serde_json::Value]) -> S
         "cost": info["cost"],
         "tokens": info["tokens"],
         "steps": steps.len(),
+        "failedSteps": failed_steps,
+        "retries": retries,
+        "changedFileCount": files.len(),
+        "compactions": compactions,
         "tools": {
             "succeeded": succeeded, "failed": failed, "unfinished": unfinished,
             "timedCalls": intervals.len(), "busyMs": busy, "cumulativeMs": cumulative,
