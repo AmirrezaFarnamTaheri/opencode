@@ -365,7 +365,8 @@ const layer = Layer.effect(
               else current.methods[index] = implementation.method
               if (implementation.method.type === "command") {
                 current.commands.delete(implementation.method.id)
-                if ("run" in implementation && implementation.run) current.commands.set(implementation.method.id, implementation.run)
+                if ("run" in implementation && implementation.run)
+                  current.commands.set(implementation.method.id, implementation.run)
               }
               if ("authorize" in implementation) {
                 current.implementations.set(implementation.method.id, implementation)
@@ -601,7 +602,10 @@ const layer = Layer.effect(
       }).pipe(Effect.ensuring(close(attempt.scope)))
     }, Effect.uninterruptible)
 
-    const settleCommand = Effect.fnUntraced(function* (attemptID: AttemptID, exit: Exit.Exit<{key:string;label?:string}, unknown>) {
+    const settleCommand = Effect.fnUntraced(function* (
+      attemptID: AttemptID,
+      exit: Exit.Exit<{ key: string; label?: string }, unknown>,
+    ) {
       const attempt = yield* claim(commandAttempts, attemptID, exit)
       if (!attempt || Exit.isFailure(exit)) return
       const persistence = yield* createCredential({
@@ -797,7 +801,7 @@ const layer = Layer.effect(
         }
         const credential = (yield* Fiber.join(stdout)).buffer.toString("utf8").trim()
         if (!credential) return yield* Effect.fail(new Error("Authentication command returned no credential"))
-        return {key:credential}
+        return { key: credential }
       }).pipe(
         Scope.provide(attemptScope),
         Effect.exit,

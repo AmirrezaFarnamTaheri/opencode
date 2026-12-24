@@ -332,3 +332,23 @@ file to remove that copy. Verify with opencode evidence NEW_FILE --verify.
 Supply --source FILE to check the current source, or --expect DIGEST for an
 independent content digest. An embedded digest alone cannot prove authenticity.
 Verification does not follow paths in the snapshot or authenticate metadata.
+
+## Google Antigravity and Orchestrator
+
+In desktop Providers, open Google and choose Google · Antigravity. OpenCode
+uses the installed Antigravity CLI, its own Google sign-in, and its ACP model
+catalog. The first connection uses the primary CLI account. Adding another
+account uses a separate CLI home. Shared Google sessions cannot be registered
+as additional accounts. The Google AI Ultra connection still uses Google's
+separate plan eligibility check.
+
+OpenCode uses the standard account picker and opt-in provider pool. ACP checks
+the selected model against the account's live catalog when it starts a request.
+This integration currently supports text requests and does not expose ACP file
+or tool requests to the OpenCode session.
+
+Choose Orchestrator · Plan current draft in the desktop command palette. Pick
+the planner and its effort, preview which model will execute, and review or edit
+the proposed plan before inserting it. A saved planner applies to that server
+and project in Desktop. Generation uses the stateless text endpoint, so it
+uses the planner's allowance outside the session-tree reservation.
