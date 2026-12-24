@@ -33,6 +33,7 @@ const list = Effect.fn("cli.auth.list")(function* (input) {
         status: integration.experimental?.status?.status ?? integration.connections[0]?.status?.status ?? "configured",
         connections: integration.connections.map((connection, index) => ({
           selected: index === 0,
+          savedDefault: index === 0,
           method: connection.type === "credential" ? connection.method : "env",
           status: connection.status?.status ?? "configured",
           ...(!input.sanitize && connection.type === "credential"

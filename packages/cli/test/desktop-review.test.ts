@@ -8,7 +8,10 @@ function host(action: string, answer?: string, key = "local") {
   const services = {
     System: { CopyText: (body: string) => alerts.push(body) },
     Servers: { Endpoint: () => ({ key, sameMachine: key === "local" }) },
-    Sessions: { Routed: () => ({ id: "ses_example", directory: "/project" }) },
+    Sessions: {
+      Routed: () => ({ id: "ses_example", directory: "/project" }),
+      Open: () => [{ id: "ses_base", directory: "/project" }],
+    },
     Dialog: {
       SelectAsync: () => choices.shift(),
       PromptAsync: () => answer,
@@ -65,6 +68,6 @@ test("desktop uses final tool state, recorded retries and CLI baseline delta", a
   }
   const app = host("diagnostics")
   await app.run()
-  expect(app.calls).toHaveLength(3)
+  expect(app.calls).toHaveLength(4)
   expect(app.calls.every((args) => args.includes("--sanitize"))).toBe(true)
 })

@@ -19,6 +19,7 @@ module.exports = function register(ctx) {
         compact: "Compact at the context threshold",
         verify: "Verify the final tool call",
         compare: "Compare with a baseline session",
+        dependencies: "Map local source imports",
         sources: "Browse evidence and citations",
         capture: "Save a private offline snapshot",
         check: "Verify an offline snapshot",
@@ -54,7 +55,11 @@ module.exports = function register(ctx) {
                 if (!title) return null;
                 const base = ["run", "--directory", directory, "--expect-directory", directory];
                 if (["route", "fork", "resume"].includes(action)) {
-                    const args = [...base, "--session", id, ...(action === "fork" ? ["--fork"] : [])];
+                    const composer = ctx.GetService("Composer");
+                    const selected = action === "route" ? composer.Model() : null;
+                    const route = selected ? ["--model", selected.providerId + "/" + selected.modelId + (selected.variant ? "#" + selected.variant : "")] : [];
+                    const agent = action === "route" ? composer.Agent() : null;
+                    const args = [...base, "--session", id, ...route, ...(agent ? ["--agent", agent] : []), ...(action === "fork" ? ["--fork"] : [])];
                     const report = await run([...args, "--preview"]);
                     if (action === "route") await show(title, report);
                     else {
@@ -127,9 +132,18 @@ module.exports = function register(ctx) {
                     }
                 }
                 if (action === "compare") {
-                    const baseline = await prompt("Baseline session ID");
+                    const candidates = sessions.Open().filter(item => item.id && item.id !== id && item.directory === directory);
+                    const selected = await choose(title, [
+                        ...candidates.map(item => ({label:item.title || item.id,value:item.id})),
+                        {label:"Enter a session ID",value:"manual"},
+                    ]);
+                    const baseline = selected === "manual" ? await prompt("Baseline session ID") : selected;
                     if (baseline && /^ses_[a-zA-Z0-9_-]+$/.test(baseline)) await show(title, (await run([...receipt, "--compare", baseline])).delta);
                     else if (baseline) throw new Error("Invalid session ID");
+                }
+                if (action === "dependencies") {
+                    const entry = await prompt("Python, JavaScript or TypeScript file relative to the project");
+                    if (entry) await show(title, await run(["dependency-map", "--", entry]));
                 }
                 if (action === "sources") {
                     const report = await run(receipt);
@@ -207,6 +221,7 @@ module.exports = function register(ctx) {
                     const report = {
                         activity: await run([...inspect,"--sanitize"]),
                         readiness: await run([...readiness,"--sanitize"]),
+                        accounts: await run(["auth","list","--sanitize"]),
                         receipt: await run([...receipt,"--sanitize"]),
                     };
                     const body = JSON.stringify(report,null,2);

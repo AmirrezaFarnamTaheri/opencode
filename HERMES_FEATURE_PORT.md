@@ -9,27 +9,27 @@ Target: OpenCode dev `1df3dca34ca8`.
 
 | #   | Hermes feature                | OpenCode entry point and port status                                                                                                                                                                                                    |
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01  | Route preview                 | Run --preview reports requested and inherited choices and looks up the server model default when no route model is known. Desktop override review remains open. |
-| 02  | Scope and change preview      | Run --preview lists directory and attachments. Local Git previews include branch, commit and up to 100 changed paths. |
-| 03  | Activity and wait reasons     | Session inspect reports active work, pending approvals and queued inputs. Use --retries for the latest recorded retry attempt and error. |
-| 04  | Failed-step recovery          | Reviewed workflows can retry an unconfirmed step after fresh approval. Opt-in MCP write claims reject repeated call identities. |
-| 05  | Account and allowance clarity | Auth list --health reports selected connections and workspace allowances. Live lifecycle verification remains open. |
-| 06  | Budget and cost               | Server checks recorded session tree cost before primary, title, compaction and session generation requests. Optional per-request reservations prevent concurrent work from committing the same recorded budget. |
-| 07  | Delegation tree               | Session inspect follows child pages recursively and marks active sessions. Desktop review lists descendants by parent index. Navigation to descendants remains open. |
-| 08  | Results and verification      | CLI and desktop receipts record tool outcomes, timing and usage. CLI --require-tool checks the final matching call. |
-| 09  | Context pressure              | Session inspect reports estimated context, compactions and threshold state. CLI --compact-if-needed requests compaction for an idle root at the threshold. |
-| 10  | Memory inventory              | Local instruction discovery and session search offer native storage and retrieval surfaces. Shared, expiring worktree notes are loaded from the user configuration directory. The CLI can list, edit, share, withdraw and forget notes. |
-| 11  | Recall provenance             | Core instruction injection already records file paths. Shared notes include their source file and worktree. Project notes recall exposes matches and provenance.                                                                                 |
-| 12  | Tool readiness                | Readiness reports MCP states and user skills. Automatic cleanup remains open. |
-| 13  | Permission grants             | Server can limit saved approval age per project. Per-action limits and MCP dispatch receipts are available. |
-| 14  | Market review                 | Skill review stages and rolls back user SKILL.md revisions. Multi-file packages and translated market listings remain open. |
-| 15  | Routine reliability           | Readiness shows overdue and skipped routines and offers explicit manual dispatch for active idle routines. |
-| 16  | Branch comparison and resume  | Session export --compare reports baseline differences. Local --expect-directory and --expect-head guard resume and fork. |
-| 17  | Reviewed workflows            | Workflow digests bind ordered prompts and the requested route. Local journals prevent repeat claims. Desktop editing remains open. |
-| 18  | Diagnostics                   | Session inspect --sanitize omits identifiers. Desktop receipt export omits names, paths and transcript content. |
-| 19  | Code navigation               | Dependency map follows local JavaScript and TypeScript imports. Python 3.9+ uses isolated AST parsing for local imports. |
-| 20  | Performance trends            | CLI and desktop measure overlapping tool time. CLI compares per-tool durations and failures between sessions. |
-| 21  | Sources and evidence          | CLI receipts index attachments and tool calls by message. CLI links index assistant citations. Desktop exports a private evidence index. Private local file snapshots support offline verification and source comparison. |
+| 01 | Route preview | Desktop previews the current composer override and source labels. Full parity with server admission and agent defaults still needs validation. |
+| 02 | Scope and change preview | Desktop review displays the session directory, Git branch, HEAD, changed paths and truncation. CLI preview accepts attachment paths. Desktop composer attachment inventory remains open. |
+| 03 | Activity and wait reasons | Desktop activity shows running and idle sessions, approval counts, queued inputs and the last recorded retry. Live retry countdown remains open. |
+| 04 | Failed-step recovery | Desktop reviews the original workflow digest and recovery checkpoint before submission. The CLI forks before recovery and blocks reuse of a claimed digest. |
+| 05 | Account and allowance clarity | Settings lists the three distinct Google connection methods and offers account selection and management. Private health reports show the saved default and configured pool. Live two-account and allowance checks remain open. |
+| 06 | Budget and cost | Desktop activity shows recorded cost, limits, active reservations, estimates and admission status. Reservations are in-process. The Orchestrator uses stateless generation. |
+| 07 | Delegation tree | Desktop activity lists descendants using the CLI paginated traversal and opens a selected descendant. View is refreshed on demand. |
+| 08 | Results and verification | Desktop review shows the final matching tool state, including unfinished or absent. Receipts retain a sanitized export. |
+| 09 | Context pressure | Desktop activity reports context estimates, thresholds and compaction counts. It can request threshold compaction when there are no blocking conditions. A live progress view remains open. |
+| 10 | Memory inventory | Desktop review supports listing, editing, temporary sharing, withdrawing and forgetting worktree notes. |
+| 11 | Recall provenance | Desktop recall shows source worktrees and files. Sanitized diagnostics omit those paths. |
+| 12 | Tool readiness | Desktop review reports connector, skill and routine readiness. Existing Extensions controls handle connector state. General stale-state cleanup remains open. |
+| 13 | Permission grants | Desktop review lists project grants, policy ages and computed expirations. A dedicated Settings surface remains open. |
+| 14 | Market review | Extensions imports MCP and plugin catalogs. Desktop review stages and rolls back multi-file UTF-8 skill packages. Catalog descriptions use locale fallback. |
+| 15 | Routine reliability | Desktop readiness shows overdue runs and can dispatch an active idle routine with confirmation. |
+| 16 | Branch comparison and resume | Desktop compares with an open session or session ID. Fork and resume review guard directory and Git HEAD before sending. |
+| 17 | Reviewed workflows | Desktop edits ordered steps, reviews their digest and route, dispatches once and opens recovery. The journal remains local to the CLI. |
+| 18 | Diagnostics | Desktop review can copy a sanitized report with activity, readiness, accounts and receipt data. |
+| 19 | Code navigation | Desktop and CLI map Python, JavaScript and TypeScript dependencies without executing scanned modules. |
+| 20 | Performance trends | Desktop compares cumulative and overlapping tool time, failures and changed-file counts against a baseline. |
+| 21 | Sources and evidence | Desktop browses receipts, sources, citations and tool calls and can capture and verify private offline file snapshots. Snapshots can be deleted from disk. |
 
 ## Other fork changes
 
