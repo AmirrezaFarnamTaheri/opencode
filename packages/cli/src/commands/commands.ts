@@ -396,6 +396,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         title: Flag.String("title").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
         text: Flag.String("text").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
         share: Flag.Boolean("share").pipe(Flag.withDefault(false)),
+        recall: Flag.Boolean("recall").pipe(
+          Flag.withDescription("Preview eligible shared notes and their local source"),
+          Flag.withDefault(false),
+        ),
         unshare: Flag.Boolean("unshare").pipe(Flag.withDefault(false)),
         forget: Flag.Boolean("forget").pipe(Flag.withDefault(false)),
         days: Flag.Int("days").pipe(
@@ -475,6 +479,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
       params: {
+        expectDirectory: Flag.String("expect-directory").pipe(
+          Flag.withDescription("Abort if the resolved session is in another directory"),
+          Flag.optional,
+        ),
         workflow: Flag.String("workflow").pipe(
           Flag.withDescription("Read ordered prompts from a JSON array"),
           Flag.optional,

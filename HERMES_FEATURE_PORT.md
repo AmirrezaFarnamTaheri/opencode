@@ -201,3 +201,21 @@ separated list on standard input. Pass a file path instead to read a local file.
 The command skips duplicate keys, preserves the active stored credential and
 assigns numbered labels. Integrations that require additional fields use
 `opencode auth login`. Import stores credentials on the selected server.
+
+## Recall and session scope
+
+Use `opencode project-notes --recall` to see the local source and notes eligible
+for the next local request. Private, withdrawn and expired notes are excluded.
+Use `opencode run --session ID --expect-directory PATH` to check the resolved
+directory before session creation or prompt submission. This guards the
+directory, not the current Git commit.
+
+## MCP dispatch receipts
+
+Set `OPENCODE_MCP_RECEIPT_DIR` on the server to an absolute, private directory
+outside your repositories. After permission approval, model-issued MCP calls
+without a read-only hint claim an exclusive file keyed by session, message,
+call, server and tool identity. Logs contain only a digest, timestamp and
+status. A claim blocks another dispatch under the same identity, including
+after a restart. A returned response does not prove a remote effect. Calls
+with new IDs, MCP app actions and non-MCP transports are outside this guard.

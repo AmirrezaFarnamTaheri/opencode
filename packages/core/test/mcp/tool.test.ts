@@ -1,3 +1,5 @@
+import * as McpReceipt from "@opencode/core/tool/mcp-receipt"
+import { tmpdirScoped } from "../fixture/tmpdir"
 import { describe, expect } from "bun:test"
 import fs from "node:fs/promises"
 import { Mcp } from "@opencode/core/mcp/index"
@@ -50,6 +52,32 @@ const setup = Effect.gen(function* () {
 const text = (value: string) => ({ type: "text" as const, text: value })
 
 describe("MCP tools", () => {
+  it.live("claims a write once without storing connector inputs or output", () =>
+    Effect.gen(function* () {
+      const { server, call } = yield* setup
+      const dir = yield* tmpdirScoped()
+      const invoke = () =>
+        call("direct_result", { result: { content: [text("private-content")] } }).pipe(
+          Effect.provideService(McpReceipt.Directory, dir.path),
+        )
+      const results = yield* Effect.all([invoke(), invoke()], { concurrency: 2 })
+      expect(results.filter((result) => result.status === "error")).toHaveLength(1)
+      expect((yield* invoke()).status).toBe("error")
+      expect(server.seen.calls).toEqual(["result"])
+      const files = yield* Effect.promise(() => fs.readdir(dir.path))
+      const log = yield* Effect.promise(() =>
+        fs.readFile(dir.path + "/" + files.find((name) => name.endsWith(".jsonl")), "utf8"),
+      )
+      expect(log).not.toContain("private-content")
+      expect(
+        log
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line).status),
+      ).toEqual(["claimed", "returned"])
+    }),
+  )
+
   it.live("return what the server produced, in the shape the model reads", () =>
     Effect.gen(function* () {
       const { call, run } = yield* setup
@@ -187,7 +215,9 @@ describe("MCP tools", () => {
           reason: "Search is disabled",
         }),
       )
-      expect((yield* run("return await tools.fixture.echo({})")).content).toEqual([text("Error: Search is disabled\n    at <program>:1:14")])
+      expect((yield* run("return await tools.fixture.echo({})")).content).toEqual([
+        text("Error: Search is disabled\n    at <program>:1:14"),
+      ])
       expect(yield* call("direct_echo")).toEqual({
         status: "error",
         error: { type: "permission.rejected", message: "Search is disabled" },

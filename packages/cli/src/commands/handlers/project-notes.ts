@@ -17,6 +17,7 @@ export default Runtime.handler(
     const text = Option.getOrUndefined(input.text)
     const days = Option.getOrUndefined(input.days)
     const actions = [text !== undefined, input.share, input.unshare, input.forget].filter(Boolean).length
+    if (input.recall && actions) return yield* Effect.fail(new Error("Recall is read-only"))
     if (actions > 1 || (actions === 1 && title === undefined) || (days !== undefined && !input.share))
       return yield* Effect.fail(new Error("Choose one action with --title. Use --days with --share."))
 
@@ -30,6 +31,22 @@ export default Runtime.handler(
       Effect.flatMap(decode),
     )
     if (actions === 0) {
+      if (input.recall) {
+        const now = yield* Clock.currentTimeMillis
+        const data = yield* fs
+          .readFileString(file)
+          .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("[]")))
+        const notes = Buffer.byteLength(data) > maxBytes ? [] : yield* decode(data).pipe(Effect.orElseSucceed(() => []))
+        const shared = notes.filter(
+          (note) =>
+            matches(note) &&
+            note.shared &&
+            (title === undefined || note.title === title) &&
+            (note.expiresAt === undefined || note.expiresAt > now),
+        )
+        process.stdout.write(JSON.stringify({ source: file, directory, notes: shared }, null, 2) + EOL)
+        return
+      }
       const notes = yield* read
       process.stdout.write(
         JSON.stringify(

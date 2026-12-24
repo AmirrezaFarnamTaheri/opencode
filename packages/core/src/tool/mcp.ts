@@ -1,3 +1,4 @@
+import * as McpReceipt from "./mcp-receipt.js"
 export * as McpTool from "./mcp.js"
 
 import { ToolFailure } from "@opencode/ai/effect"
@@ -109,7 +110,7 @@ export const layer = Layer.effect(
                       metadata: { input: input ?? {} },
                       ...Permission.invocation(context),
                     })
-                    const result = yield* mcp
+                    const request = mcp
                       .callTool({
                         server: tool.server,
                         name: tool.name,
@@ -123,6 +124,12 @@ export const layer = Layer.effect(
                           "MCP.ToolCallError": (error) => new ToolFailure({ message: error.message }),
                         }),
                       )
+                    const result = yield* tool.annotations?.readOnlyHint === true
+                      ? request
+                      : McpReceipt.dispatch(
+                          [context.sessionID, context.messageID, context.id, tool.server, tool.name],
+                          request,
+                        )
                     if (result.isError) {
                       const text = result.content
                         .flatMap((part) => (part.type === "text" ? [part.text] : []))

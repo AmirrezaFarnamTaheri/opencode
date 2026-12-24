@@ -1,3 +1,4 @@
+import { sameDirectory } from "@opencode/util/path"
 import { review, executeReviewed } from "./workflow"
 import { Service, type Endpoint } from "@opencode/client/effect/service"
 import { OpenCode, type SessionMessageAssistantTool } from "@opencode/client/promise"
@@ -18,6 +19,7 @@ import { errorMessage } from "../util/error"
 export type RunCommandInput = {
   server: ServerConnection.Resolved
   preview?: boolean
+  expectDirectory?: string
   workflow?: string
   recoverWorkflow?: string
   approveWorkflow?: string
@@ -66,9 +68,12 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.worktree !== undefined && (input.continue || input.session))
     fail("--worktree starts a new session and cannot be combined with --continue or --session")
   const directory = process.cwd()
+  if (input.expectDirectory !== undefined && input.worktree !== undefined)
+    fail("--expect-directory cannot guard a newly created worktree")
   if ((input.approveWorkflow !== undefined || input.recoverWorkflow !== undefined) && input.workflow === undefined)
     fail("Workflow approval and recovery require --workflow")
   if (input.workflow !== undefined) {
+    checkDirectory(input, directory)
     const draft = await review(input, input.workflow)
     if (input.preview) {
       process.stdout.write(JSON.stringify(draft, null, 2) + "\n")
@@ -101,6 +106,7 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
       signal,
     })
     if (input.fork && !session) fail("Session not found")
+    checkDirectory(input, session?.location.directory ?? directory)
     const report = {
       action: input.fork ? "fork" : session ? "resume" : "create",
       session: session?.id ?? input.session,
@@ -162,6 +168,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     agent: input.agent,
     environment: input.server.service ? Env.session() : undefined,
     prepare: async (next) => {
+      checkDirectory(input, next.location.directory)
       if (explicit?.variant && !next.model)
         throw new RunTargetError("Cannot select a variant before selecting a model", next.session?.id)
       return { model: next.model, agent: next.agent }
@@ -199,6 +206,11 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     renderToolError: (part) => renderToolError(part, target.location.directory),
   }).catch((error) => reportRunError(input, errorMessage(error), target.session.id))
   return target.session.id
+}
+
+function checkDirectory(input: RunCommandInput, actual: string) {
+  if (input.expectDirectory !== undefined && !sameDirectory(path.resolve(input.expectDirectory), actual))
+    throw new Error("Session directory differs from --expect-directory. Preview the session before continuing.")
 }
 
 export function mergeInput(message: string | undefined, piped: string | undefined) {
