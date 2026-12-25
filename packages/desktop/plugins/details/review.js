@@ -61,7 +61,7 @@ module.exports = function register(ctx) {
                     const agent = action === "route" ? composer.Agent() : null;
                     const args = [...base, "--session", id, ...route, ...(agent ? ["--agent", agent] : []), ...(action === "fork" ? ["--fork"] : [])];
                     const report = await run([...args, "--preview"]);
-                    if (action === "route") await show(title, report);
+                    if (action === "route") await show(title, { ...report, attachments: composer.AttachmentNames() });
                     else {
                         if (!report.localGit?.head || report.session !== id) throw new Error("Cannot guard this session");
                         const message = await prompt("Prompt for the reviewed session (no secrets)");
@@ -121,7 +121,33 @@ module.exports = function register(ctx) {
                 }
                 if (action === "compact" && await dialogs.ConfirmAsync({title, body:"Request compaction only if idle and at threshold? This may incur model charges."})) {
                     const result = await run([...inspect, "--compact-if-needed"]);
-                    await show(title, result.compactionRequested ? "Requested. Check activity for progress." : "Skipped. Check context, activity and pending requests.");
+                    if (!result.compactionID) {
+                        await show(title, "Skipped. Check context, activity and pending requests.");
+                    } else {
+                        const server = ctx.GetService("Server");
+                        const toast = ctx.GetService("Toast").Show({title, description:"Waiting to start", persistent:true});
+                        try {
+                            const url = "/api/session/" + encodeURIComponent(id) + "/message/" + encodeURIComponent(result.compactionID);
+                            for (let attempt = 0; attempt < 120; attempt++) {
+                                if (!local() || sessions.Routed()?.id !== id) return null;
+                                const response = await server.RequestAsync("GET", url, null, {server:"local",directory});
+                                if (response.ok && response.json.data?.type === "compaction") {
+                                    const entry = response.json.data;
+                                    if (entry.status !== "running") {
+                                        await show(title, entry.status === "completed" ? "Compaction completed." : "Compaction failed. Open the session to see the error.");
+                                        return null;
+                                    }
+                                    toast.Update({title, description:"Compaction running", persistent:true});
+                                } else if (!response.ok && response.status !== 404) {
+                                    throw new Error("Could not read compaction progress");
+                                }
+                                await new Promise(resolve => setTimeout(resolve, 1000));
+                            }
+                            await show(title, "Compaction is still pending. Its result will appear in the session.");
+                        } finally {
+                            toast.Dismiss();
+                        }
+                    }
                 }
                 if (action === "verify") {
                     const tool = await prompt("Exact tool name");

@@ -1,7 +1,7 @@
 import { Instance } from "@opencode/core/instance/service"
 import { Location } from "@opencode/core/location"
 import { Permission } from "@opencode/core/permission"
-import { PermissionSaved } from "@opencode/core/permission/saved"
+import { PermissionSaved, MaxAge, ActionAges } from "@opencode/core/permission/saved"
 import { Session } from "@opencode/core/session"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -105,7 +105,12 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
           return {
             data: yield* saved.list({
               projectID: ctx.query.projectID ?? location.project.id,
+              includeInactive: ctx.query.includeInactive === "true",
             }),
+            policy: {
+              globalMs: (yield* MaxAge) ?? null,
+              actionMs: Object.fromEntries(yield* ActionAges),
+            },
           }
         }),
       )

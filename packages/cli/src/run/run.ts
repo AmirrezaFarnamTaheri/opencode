@@ -124,27 +124,27 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
     })
     if (input.fork && !session) fail("Session not found")
     checkDirectory(input, session?.location.directory ?? directory)
-    const requestedModel = parseSessionTargetModel(input.model) ?? session?.model
-    const defaults = requestedModel
-      ? undefined
-      : await client.model
-          .default(
-            {
-              location: { directory: session?.location.directory ?? directory },
-            },
-            { signal },
-          )
-          .catch(() => undefined)
+    const { route } = await client.model.default(
+      {
+        preview: "true",
+        location: { directory: session?.location.directory ?? directory },
+        sessionID: session?.id,
+        agent: input.agent,
+        model: input.model,
+      },
+      { signal },
+    )
+    if (!route) fail("The server does not support route preview")
     const report = {
-      modelSource: input.model ? "override" : session?.model ? "session" : defaults?.data ? "server" : "unresolved",
-      agentSource: input.agent ? "override" : session?.agent ? "session" : "server default",
-      defaultModel: defaults?.data ? { providerID: defaults.data.providerID, id: defaults.data.id } : undefined,
+      modelSource: route.modelSource,
+      agentSource: route.agentSource,
+      defaultModel: route.modelSource === "server" ? route.model : undefined,
       action: input.fork ? "fork" : session ? "resume" : "create",
       session: session?.id ?? input.session,
       directory: session?.location.directory ?? directory,
       worktree: input.worktree,
-      model: requestedModel ?? null,
-      agent: input.agent ?? session?.agent ?? null,
+      model: route.model,
+      agent: route.agent,
       autoApprove: Boolean(input.auto),
       attachments: input.file.map((file) => path.resolve(directory, file)),
       localGit: sameDirectory(session?.location.directory ?? directory, directory) ? checkout() : undefined,

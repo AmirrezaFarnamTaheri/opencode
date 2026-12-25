@@ -455,6 +455,7 @@ pub static COMPOSER_SERVICE: ServiceSpec = ServiceSpec {
         MethodSpec { name: "UpdateAttachment", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }, ParamSpec { name: "patch", ty: "ComposerAttachmentPatch", optional: false }], ret: "boolean" },
         MethodSpec { name: "DetachAttachment", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }], ret: "boolean" },
         MethodSpec { name: "SendAttachment", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }], ret: "boolean" },
+        MethodSpec { name: "AttachmentNames", yields: false, halves: &[], params: &[], ret: "{ string }" },
         MethodSpec { name: "IsEmpty", yields: false, halves: &[], params: &[], ret: "boolean" },
         MethodSpec { name: "Agent", yields: false, halves: &[], params: &[], ret: "string?" },
         MethodSpec { name: "SetAgent", yields: false, halves: &[], params: &[ParamSpec { name: "agent", ty: "string", optional: false }], ret: "boolean" },

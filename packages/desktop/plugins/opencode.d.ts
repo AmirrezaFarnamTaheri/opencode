@@ -13152,6 +13152,8 @@ interface ComposerService {
      * @since 1.15
      */
     SendAttachment(id: string): boolean;
+    /** Returns attachment names for the active draft and upload status without reading file contents. */
+    AttachmentNames(): string[];
     /**
      * True when the active draft has no text, files, quotes, or notes. Files still loading or uploading count as attachments.
      * @since 1.22

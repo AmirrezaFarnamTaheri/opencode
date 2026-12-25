@@ -2445,7 +2445,13 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/model/default`,
-            query: { location: input?.["location"] },
+            query: {
+              location: input?.["location"],
+              preview: input?.["preview"],
+              sessionID: input?.["sessionID"],
+              agent: input?.["agent"],
+              model: input?.["model"],
+            },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2773,17 +2779,17 @@ export function make(options: ClientOptions) {
       },
       saved: {
         list: (input?: PermissionSavedListInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: PermissionSavedListOutput }>(
+          request<PermissionSavedListOutput>(
             {
               method: "GET",
               path: `/api/permission/saved`,
-              query: { projectID: input?.["projectID"] },
+              query: { includeInactive: input?.["includeInactive"], projectID: input?.["projectID"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
             },
             requestOptions,
-          ).then((value) => value.data),
+          ),
         update: (input: PermissionSavedUpdateInput, requestOptions?: RequestOptions) =>
           request<{ readonly data: PermissionSavedUpdateOutput }>(
             {

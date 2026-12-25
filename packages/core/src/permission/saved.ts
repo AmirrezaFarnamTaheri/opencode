@@ -47,6 +47,7 @@ export type Info = typeof Info.Type
 
 export interface ListInput {
   readonly requestedAction?: string
+  readonly includeInactive?: boolean
   readonly projectID?: Project.ID
 }
 
@@ -95,7 +96,7 @@ const layer = Layer.effect(
         .pipe(Effect.orDie)
       const age = yield* MaxAge
       const ages = yield* ActionAges
-      if (age === undefined && !ages.size) return rows.map(info)
+      if (input?.includeInactive || (age === undefined && !ages.size)) return rows.map(info)
       const now = Date.now()
       return rows
         .filter((row) => {

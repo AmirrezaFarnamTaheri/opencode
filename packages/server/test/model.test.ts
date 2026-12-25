@@ -41,6 +41,18 @@ it.live("lists configured models filtered by type", () =>
       body["data"].some((model) => isRecord(model) && model["providerID"] === "custom" && model["id"] === "chat"),
     ).toBeTrue()
 
+    const preview = new URL("/api/model/default", url)
+    preview.searchParams.set("location[directory]", tmp.path)
+    preview.searchParams.set("preview", "true")
+    preview.searchParams.set("model", "custom/chat")
+    const route = yield* Effect.promise(() => server.fetch(preview))
+    expect(route.status).toBe(200)
+    expect(yield* Effect.promise(() => route.json())).toMatchObject({
+      route: { model: { providerID: "custom", id: "chat" }, modelSource: "override", agentSource: "server" },
+    })
+    preview.searchParams.set("model", "custom/chat#missing")
+    expect((yield* Effect.promise(() => server.fetch(preview))).status).toBe(400)
+
     url.searchParams.set("types", "image")
     const images = yield* Effect.promise(() => server.fetch(url))
     expect(images.status).toBe(200)

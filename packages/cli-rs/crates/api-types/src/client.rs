@@ -734,6 +734,18 @@ pub fn model_default(input: &ModelDefaultInput) -> Call<ModelDefaultOutput> {
     if let Some(value) = &input.location {
         call.query("location", value);
     }
+    if let Some(value) = &input.preview {
+        call.query("preview", value);
+    }
+    if let Some(value) = &input.session_id {
+        call.query("sessionID", value);
+    }
+    if let Some(value) = &input.agent {
+        call.query("agent", value);
+    }
+    if let Some(value) = &input.model {
+        call.query("model", value);
+    }
     call
 }
 
@@ -1318,7 +1330,10 @@ pub fn permission_request_list(input: &PermissionRequestListInput) -> Call<Permi
 
 /// `GET /api/permission/saved` (`saved.list`)
 pub fn permission_saved_list(input: &PermissionSavedListInput) -> Call<PermissionSavedListOutput> {
-    let mut call = Call::new("GET", "/api/permission/saved".to_owned(), Reply::Data, 200, &[400, 401, 404]);
+    let mut call = Call::new("GET", "/api/permission/saved".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.include_inactive {
+        call.query("includeInactive", value);
+    }
     if let Some(value) = &input.project_id {
         call.query("projectID", value);
     }
@@ -2956,9 +2971,16 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(model_list(&ModelListInput { location: field(input, "location")?, types: field(input, "types")? })
                 .cast())
         })()),
-        "model.default" => {
-            Some((|| Ok(model_default(&ModelDefaultInput { location: field(input, "location")? }).cast()))())
-        }
+        "model.default" => Some((|| {
+            Ok(model_default(&ModelDefaultInput {
+                location: field(input, "location")?,
+                preview: field(input, "preview")?,
+                session_id: field(input, "sessionID")?,
+                agent: field(input, "agent")?,
+                model: field(input, "model")?,
+            })
+            .cast())
+        })()),
         "experimental.generate.text" => Some((|| {
             Ok(experimental_generate_text(&ExperimentalGenerateTextInput {
                 prompt: field(input, "prompt")?,
@@ -3246,7 +3268,11 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(permission_request_list(&PermissionRequestListInput { location: field(input, "location")? }).cast())
         })()),
         "permission.saved.list" => Some((|| {
-            Ok(permission_saved_list(&PermissionSavedListInput { project_id: field(input, "projectID")? }).cast())
+            Ok(permission_saved_list(&PermissionSavedListInput {
+                include_inactive: field(input, "includeInactive")?,
+                project_id: field(input, "projectID")?,
+            })
+            .cast())
         })()),
         "permission.saved.update" => Some((|| {
             Ok(permission_saved_update(&PermissionSavedUpdateInput {

@@ -473,7 +473,6 @@ export const layer = (options?: Options) =>
       // connections closing with the Location publish nothing. Clients re-fetch on MCP events, which
       // would boot the Location straight back up.
       const callbacks = yield* FiberSet.makeRuntime<never, void, never>()
-      fork(pool.maintenance)
 
       const rotate = Pools.rotation()
       const entries = new Map<ServerName, ServerEntry>()

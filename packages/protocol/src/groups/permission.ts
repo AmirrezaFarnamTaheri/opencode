@@ -43,11 +43,18 @@ export const makePermissionGroup = <
     .add(
       HttpApiEndpoint.get("permission.saved.list", "/api/permission/saved", {
         query: Schema.Struct({
+          includeInactive: Schema.optional(Schema.Literal("true")),
           projectID: Project.ID.pipe(Schema.optional).annotateKey({
             description: "Project whose saved permissions to list. Defaults to the project of the requested location.",
           }),
         }),
-        success: Schema.Struct({ data: Schema.Array(PermissionSaved.Info) }),
+        success: Schema.Struct({
+          data: Schema.Array(PermissionSaved.Info),
+          policy: Schema.Struct({
+            globalMs: Schema.NullOr(Schema.Number),
+            actionMs: Schema.Record(Schema.String, Schema.Number),
+          }),
+        }),
       })
         .middleware(locationMiddleware)
         .annotateMerge(

@@ -49,6 +49,7 @@ pub const KEY_ATTACH_NOTE: Key = Key::new("AttachNote");
 pub const KEY_UPDATE_ATTACHMENT: Key = Key::new("UpdateAttachment");
 pub const KEY_DETACH_ATTACHMENT: Key = Key::new("DetachAttachment");
 pub const KEY_SEND_ATTACHMENT: Key = Key::new("SendAttachment");
+pub const KEY_ATTACHMENT_NAMES: Key = Key::new("AttachmentNames");
 pub const KEY_IS_EMPTY: Key = Key::new("IsEmpty");
 pub const KEY_AGENT: Key = Key::new("Agent");
 pub const KEY_SET_AGENT: Key = Key::new("SetAgent");
@@ -104,6 +105,8 @@ pub trait Service: 'static {
     fn detach_attachment(&self, ctx: &mut HostCtx<'_>, id: String) -> JsResult<bool>;
     /// Sends a single composer attachment immediately using the active delivery mode without clearing the draft.
     fn send_attachment(&self, ctx: &mut HostCtx<'_>, id: String) -> JsResult<bool>;
+    /// Returns attachment names for the active draft and upload status without reading file contents.
+    fn attachment_names(&self, ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Vec<String>>>;
     /// True when the active draft has no text, files, quotes, or notes. Files still loading or uploading count as attachments.
     fn is_empty(&self, ctx: &mut HostCtx<'_>) -> JsResult<bool>;
     /// The currently selected composer agent name, if any.
@@ -231,27 +234,31 @@ pub fn register<S: Service>(ctx: &mut HostCtx<'_>, obj: Val, half: spec::Half, s
         Ok(svc_22.send_attachment(ctx, p0)?.encode_val(ctx))
     });
     let svc_23 = Rc::clone(&svc);
-    method(ctx, obj, KEY_IS_EMPTY.as_str(), move |ctx, _args| {
-        Ok(svc_23.is_empty(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_ATTACHMENT_NAMES.as_str(), move |ctx, _args| {
+        Ok(svc_23.attachment_names(ctx)?.into_val(ctx))
     });
     let svc_24 = Rc::clone(&svc);
-    method(ctx, obj, KEY_AGENT.as_str(), move |ctx, _args| {
-        Ok(svc_24.agent(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_IS_EMPTY.as_str(), move |ctx, _args| {
+        Ok(svc_24.is_empty(ctx)?.encode_val(ctx))
     });
     let svc_25 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SET_AGENT.as_str(), move |ctx, args| {
-        let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_25.set_agent(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_AGENT.as_str(), move |ctx, _args| {
+        Ok(svc_25.agent(ctx)?.encode_val(ctx))
     });
     let svc_26 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SELECTION.as_str(), move |ctx, _args| {
-        Ok(svc_26.selection(ctx)?.into_val(ctx))
+    method(ctx, obj, KEY_SET_AGENT.as_str(), move |ctx, args| {
+        let p0 = arg_str(ctx, args, 0)?;
+        Ok(svc_26.set_agent(ctx, p0)?.encode_val(ctx))
     });
     let svc_27 = Rc::clone(&svc);
+    method(ctx, obj, KEY_SELECTION.as_str(), move |ctx, _args| {
+        Ok(svc_27.selection(ctx)?.into_val(ctx))
+    });
+    let svc_28 = Rc::clone(&svc);
     method(ctx, obj, KEY_SET_SELECTION.as_str(), move |ctx, args| {
         let p0 = arg_i64(args, 0)?;
         let p1 = arg_i64(args, 1)?;
-        Ok(svc_27.set_selection(ctx, p0, p1)?.encode_val(ctx))
+        Ok(svc_28.set_selection(ctx, p0, p1)?.encode_val(ctx))
     });
     method(ctx, obj, KEY_REVEAL_CARET.as_str(), move |ctx, _args| {
         Ok(svc.reveal_caret(ctx)?.encode_val(ctx))

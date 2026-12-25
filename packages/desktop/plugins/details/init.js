@@ -306,6 +306,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     require("./review.js")(ctx);
     require("./orchestrator.js")(ctx);
+    require("./permissions.js")(ctx);
 
     async function browseMarketplace() {
             const directory = Servers.Endpoint()?.sameMachine === true ? Sessions.Routed()?.directory : undefined;

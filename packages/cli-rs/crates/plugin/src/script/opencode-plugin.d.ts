@@ -5686,6 +5686,10 @@ declare module "opencode:plugin" {
     model: {
       default: (input?: {
         location?: { directory?: string }
+        preview?: "true"
+        sessionID?: string
+        agent?: string
+        model?: string
       }) => Promise<{
         location: LocationPublicRef
         data: ModelInfo | null
@@ -5735,8 +5739,11 @@ declare module "opencode:plugin" {
       }
       saved: {
         list: (input?: {
+          includeInactive?: "true"
           projectID?: string
-        }) => Promise<PermissionSavedInfo[]>
+        }) => Promise<{
+          data: PermissionSavedInfo[]
+        }>
         remove: (input: {
           id: string
         }) => Promise<void>

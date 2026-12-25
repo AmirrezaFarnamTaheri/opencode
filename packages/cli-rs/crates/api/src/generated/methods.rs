@@ -127,7 +127,7 @@ impl Client {
     endpoint!(" `PATCH /api/project/:projectID` (`update`)", project_update, project_update_call, json, ProjectUpdateOutput, input: ProjectUpdateInput);
     endpoint!(" `GET /api/form` (`list`)", form_list, form_list_call, json, FormListOutput, input: FormListInput);
     endpoint!(" `GET /api/permission/request` (`request.list`)", permission_request_list, permission_request_list_call, json, PermissionRequestListOutput, input: PermissionRequestListInput);
-    endpoint!(" `GET /api/permission/saved` (`saved.list`)", permission_saved_list, permission_saved_list_call, data, PermissionSavedListOutput, input: PermissionSavedListInput);
+    endpoint!(" `GET /api/permission/saved` (`saved.list`)", permission_saved_list, permission_saved_list_call, json, PermissionSavedListOutput, input: PermissionSavedListInput);
     endpoint!(" `PATCH /api/permission/saved/:id` (`saved.update`)", permission_saved_update, permission_saved_update_call, data, PermissionSavedUpdateOutput, input: PermissionSavedUpdateInput);
     endpoint!(" `DELETE /api/permission/saved/:id` (`saved.remove`)", permission_saved_remove, permission_saved_remove_call, empty, (), input: PermissionSavedRemoveInput);
     endpoint!(" `POST /api/session/:sessionID/permission` (`create`)", permission_create, permission_create_call, data, PermissionCreateOutput, input: PermissionCreateInput);

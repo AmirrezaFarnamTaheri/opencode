@@ -4725,9 +4725,24 @@ export type ModelListInput = {
 
 export type ModelListOutput = { location: LocationPublicRef; data: Array<ModelInfo> }
 
-export type ModelDefaultInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+export type ModelDefaultInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly preview?: "true" | undefined
+  readonly sessionID?: string | undefined
+  readonly agent?: string | undefined
+  readonly model?: string | undefined
+}
 
-export type ModelDefaultOutput = { location: LocationPublicRef; data: ModelInfo | null }
+export type ModelDefaultOutput = {
+  location: LocationPublicRef
+  data: ModelInfo | null
+  route?: {
+    agent: AgentID
+    model: ModelRef
+    agentSource: "override" | "session" | "server"
+    modelSource: "override" | "session" | "agent" | "previous" | "server"
+  } | null
+}
 
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
@@ -5094,9 +5109,18 @@ export type PermissionRequestListInput = { readonly location?: { readonly direct
 
 export type PermissionRequestListOutput = { location: LocationPublicRef; data: Array<PermissionRequest> }
 
-export type PermissionSavedListInput = { readonly projectID?: string | undefined }
+export type PermissionSavedListInput = {
+  readonly includeInactive?: "true" | undefined
+  readonly projectID?: string | undefined
+}
 
-export type PermissionSavedListOutput = { data: Array<PermissionSavedInfo> }["data"]
+export type PermissionSavedListOutput = {
+  data: Array<PermissionSavedInfo>
+  policy: {
+    globalMs: number | "Infinity" | "-Infinity" | "NaN" | null
+    actionMs: { [x: string]: number | "Infinity" | "-Infinity" | "NaN" }
+  }
+}
 
 export type PermissionSavedUpdateInput = {
   readonly id: string

@@ -422,6 +422,22 @@ impl binding::Service for ComposerServiceHost {
         self.mutate_attachment("Composer.SendAttachment", id, true, crate::quote::QuoteHost::can_send_comment, |id| Request::ComposerSendAttachment { id })
     }
 
+    fn attachment_names(&self, _ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Vec<String>>> {
+        with_app("Composer.AttachmentNames", |app| {
+            if !self.same_origin(app) || !app.has_composer() {
+                return Ok(Vec::new().into());
+            }
+            let attachments = rune::Tracked::untracked(app.composer_ext.attach.queue_tracked());
+            let mut names: Vec<_> = attachments.files.iter().map(|file| file.name.clone()).collect();
+            names.extend(attachments.paths.iter().map(|file| file.path.clone()));
+            names.extend(attachments.context.iter().map(|file| format!("{}:{}-{}", file.path, file.start, file.end)));
+            if !attachments.uploads.is_empty() {
+                names.push("Uploads in progress".to_owned());
+            }
+            Ok(names.into())
+        })
+    }
+
     fn is_empty(&self, _ctx: &mut HostCtx<'_>) -> JsResult<bool> {
         cx::read(Dep::ComposerEmpty);
         with_app("Composer.IsEmpty", |app| Ok(!self.same_origin(app) || app.composer_draft_is_empty()))

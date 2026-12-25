@@ -16,10 +16,10 @@ import { SessionStore } from "../store.js"
 
 export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedError>()(
   "SessionRunnerModel.ModelNotSelectedError",
-  { sessionID: SessionSchema.ID },
+  { sessionID: SessionSchema.ID.pipe(Schema.optional) },
 ) {
   override get message() {
-    return `No model is available for session ${this.sessionID}`
+    return this.sessionID ? `No model is available for session ${this.sessionID}` : "No model is available"
   }
 }
 
@@ -38,12 +38,18 @@ export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableEr
 export type Error = ModelNotSelectedError | ModelUnavailableError | ModelResolver.Error
 export type Resolved = ModelResolver.Resolved
 
+type Route = Pick<SessionSchema.Info, "agent" | "model"> & { readonly id?: SessionSchema.ID }
+
 export interface Interface {
   readonly select: (
-    session: SessionSchema.Info,
+    session: Route,
     available: () => Effect.Effect<ReadonlyArray<Model.Info>>,
   ) => Effect.Effect<
-    { readonly info: Model.Info; readonly variant: Model.VariantID | undefined },
+    {
+      readonly info: Model.Info
+      readonly variant: Model.VariantID | undefined
+      readonly source?: "session" | "agent" | "previous" | "server"
+    },
     ModelNotSelectedError | ModelUnavailableError | Integration.AuthorizationError
   >
   /** Availability is sampled lazily for each explicitly selected model resolution. */
@@ -98,7 +104,7 @@ const layer = Layer.effect(
     const identities = yield* Identity.Service
     // Location plugins populate and filter the catalog asynchronously during layer startup.
     const select = Effect.fn("SessionRunnerModel.select")(function* (
-      session: SessionSchema.Info,
+      session: Route,
       available: () => Effect.Effect<ReadonlyArray<Model.Info>>,
     ) {
       const find = (ref: Model.Ref) =>
@@ -107,7 +113,7 @@ const layer = Layer.effect(
         )
       if (session.model) {
         const info = yield* find(session.model)
-        if (info) return { info, variant: session.model.variant }
+        if (info) return { info, variant: session.model.variant, source: "session" as const }
         // A provider that uses an identity has no models while it is signed out, so it asks for the sign-in, as chat does.
         const named = (yield* providers.get(session.model.providerID))?.experimental?.identity
         if (named !== undefined)
@@ -116,14 +122,14 @@ const layer = Layer.effect(
       }
       const agent = (yield* agents.select(session.agent)).info?.model
       const preferred = agent && (yield* find(agent))
-      if (preferred) return { info: preferred, variant: agent.variant }
+      if (preferred) return { info: preferred, variant: agent.variant, source: "agent" as const }
       // The server default follows the latest Session used anywhere, so a Session without a model stays on the model
       // its last step ran on instead of moving to a newer default mid-conversation.
-      const ran = yield* store.lastModel(session.id)
+      const ran = session.id ? yield* store.lastModel(session.id) : undefined
       const previous = ran && (yield* find(ran))
-      if (previous) return { info: previous, variant: ran.variant }
+      if (previous) return { info: previous, variant: ran.variant, source: "previous" as const }
       const info = yield* resolver.fallback()
-      if (info) return { info, variant: undefined }
+      if (info) return { info, variant: undefined, source: "server" as const }
       return yield* new ModelNotSelectedError({ sessionID: session.id })
     })
     return Service.of({

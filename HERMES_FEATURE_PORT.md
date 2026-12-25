@@ -9,19 +9,19 @@ Target: OpenCode dev `1df3dca34ca8`.
 
 | #   | Hermes feature                | OpenCode entry point and port status                                                                                                                                                                                                    |
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01 | Route preview | Desktop previews the current composer override and source labels. Full parity with server admission and agent defaults still needs validation. |
-| 02 | Scope and change preview | Desktop review displays the session directory, Git branch, HEAD, changed paths and truncation. CLI preview accepts attachment paths. Desktop composer attachment inventory remains open. |
+| 01 | Route preview | Desktop previews the current composer override and source labels. Preview uses the session runner's model selection and variant validation. The report identifies the source of each choice. |
+| 02 | Scope and change preview | Desktop review displays the session directory, Git branch, HEAD, changed paths and truncation. CLI preview accepts attachment paths. Desktop route and scope review lists the current composer attachments. |
 | 03 | Activity and wait reasons | Desktop activity shows running and idle sessions, approval counts, queued inputs and the last recorded retry. New retries are retained separately from assistant state. The activity panel marks a pending retry while its scheduled time is in the future and the session is running. |
 | 04 | Failed-step recovery | Desktop reviews the original workflow digest and recovery checkpoint before submission. The CLI forks before recovery and blocks reuse of a claimed digest. |
 | 05 | Account and allowance clarity | Settings lists the three distinct Google connection methods and offers account selection and management. Private health reports show the saved default and configured pool. Live two-account and allowance checks remain open. |
 | 06 | Budget and cost | Desktop activity shows recorded cost, limits, active reservations, estimates and admission status. Reservations are in-process. The Orchestrator uses stateless generation. |
 | 07 | Delegation tree | Desktop activity lists descendants using the CLI paginated traversal and opens a selected descendant. View is refreshed on demand. |
 | 08 | Results and verification | Desktop review shows the final matching tool state, including unfinished or absent. Receipts retain a sanitized export. |
-| 09 | Context pressure | Desktop activity reports context estimates, thresholds and compaction counts. It can request threshold compaction when there are no blocking conditions. A live progress view remains open. |
+| 09 | Context pressure | Desktop activity reports context estimates, thresholds and compaction counts. It can request threshold compaction when there are no blocking conditions. Desktop follows the submitted compaction by ID and reports waiting, running, completed or failed. |
 | 10 | Memory inventory | Desktop review supports listing, editing, temporary sharing, withdrawing and forgetting worktree notes. |
 | 11 | Recall provenance | Desktop recall shows source worktrees and files. Sanitized diagnostics omit those paths. |
-| 12 | Tool readiness | Desktop review reports connector, skill and routine readiness. Existing Extensions controls handle connector state. General stale-state cleanup remains open. |
-| 13 | Permission grants | Desktop review lists project grants, policy ages and computed expirations. A dedicated Settings surface remains open. |
+| 12 | Tool readiness | Desktop review reports connector, skill and routine readiness. Existing Extensions controls handle connector state. The server prunes stale MCP catalog snapshots at startup and hourly. |
+| 13 | Permission grants | Desktop review lists project grants, policy ages and computed expirations. Settings > Permission grants shows the current project policy and active, expired, or disabled grants. |
 | 14 | Market review | Extensions imports MCP and plugin catalogs. Desktop review stages and rolls back multi-file UTF-8 skill packages. Catalog descriptions use locale fallback. |
 | 15 | Routine reliability | Desktop readiness shows overdue runs and can dispatch an active idle routine with confirmation. |
 | 16 | Branch comparison and resume | Desktop compares with an open session or session ID. Fork and resume review guard directory and Git HEAD before sending. |
