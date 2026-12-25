@@ -60,8 +60,9 @@ module.exports = function register(ctx) {
                     const route = selected ? ["--model", selected.providerId + "/" + selected.modelId + (selected.variant ? "#" + selected.variant : "")] : [];
                     const agent = action === "route" ? composer.Agent() : null;
                     const args = [...base, "--session", id, ...route, ...(agent ? ["--agent", agent] : []), ...(action === "fork" ? ["--fork"] : [])];
+                    const attachments = action === "route" ? composer.AttachmentNames() : [];
                     const report = await run([...args, "--preview"]);
-                    if (action === "route") await show(title, { ...report, attachments: composer.AttachmentNames() });
+                    if (action === "route") await show(title, { ...report, attachments });
                     else {
                         if (!report.localGit?.head || report.session !== id) throw new Error("Cannot guard this session");
                         const message = await prompt("Prompt for the reviewed session (no secrets)");

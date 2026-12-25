@@ -12,14 +12,15 @@ module.exports = function register(ctx) {
     async function refresh() {
         const target = scope();
         const key = JSON.stringify(target);
-        state = { key, loading: true };
+        const loading = { key, loading: true };
+        state = loading;
         page.Refresh();
         try {
             const response = await server.RequestAsync("GET", "/api/permission/saved?includeInactive=true", null, target);
             if (!response.ok) throw new Error("Permission grants could not be loaded.");
-            if (state?.key === key) state = { key, report: response.json };
+            if (state === loading) state = { key, report: response.json };
         } catch {
-            if (state?.key === key) state = { key, error: "Permission grants could not be loaded." };
+            if (state === loading) state = { key, error: "Permission grants could not be loaded." };
         }
         page.Refresh();
     }
