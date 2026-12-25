@@ -1,6 +1,7 @@
 import type { LanguageModelV3, LanguageModelV3CallOptions, LanguageModelV3StreamPart } from "@ai-sdk/provider"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect, Option } from "effect"
+import path from "node:path"
 import { Credential } from "../../../credential.js"
 import { Environment } from "../../../environment/index.js"
 import { Integration } from "../../../integration.js"
@@ -94,7 +95,20 @@ export class AntigravityModel implements LanguageModelV3 {
   }
 }
 
-export const make = (runtime = { which: () => which("agy"), login, discover }) =>
+export const make = (
+  runtime = {
+    which: () =>
+      which(
+        "agy",
+        undefined,
+        process.platform === "win32" && process.env.LOCALAPPDATA
+          ? path.join(process.env.LOCALAPPDATA, "agy", "bin")
+          : undefined,
+      ),
+    login,
+    discover,
+  },
+) =>
   define({
     id: "opencode.provider.antigravity-acp",
     effect: Effect.fn(function* (ctx) {

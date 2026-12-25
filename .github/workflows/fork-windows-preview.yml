@@ -1,0 +1,43 @@
+name: Fork Windows preview
+on:
+  push:
+    tags: ["hermes-preview-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository == 'AmirrezaFarnamTaheri/opencode'
+    runs-on: windows-2025
+    timeout-minutes: 100
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Verify native plugin behavior
+        working-directory: packages/cli
+        run: bun test test/desktop-accounts.test.ts test/desktop-orchestrator.test.ts test/desktop-review.test.ts
+      - name: Build Windows desktop
+        working-directory: packages/desktop
+        shell: pwsh
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          ./scripts/build-windows-x64.ps1 -RuneAccessibilityWorkaround
+          Compress-Archive -LiteralPath target/debug/opencode-desktop.exe -DestinationPath "$env:RUNNER_TEMP/opencode-hermes-windows-x64.zip"
+      - name: Publish checkout preview
+        if: startsWith(github.ref, 'refs/tags/hermes-preview-')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" "$env:RUNNER_TEMP/opencode-hermes-windows-x64.zip" --verify-tag --prerelease --title "OpenCode Hermes $env:GITHUB_REF_NAME" --notes "Windows x64 development executable. Requires the matching checkout, installed workspace dependencies and packages/desktop/scripts/launch-windows-dev.ps1."

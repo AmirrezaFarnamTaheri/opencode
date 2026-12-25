@@ -32,10 +32,7 @@ module.exports = function register(ctx) {
         permissions: "Review saved permission grants",
         diagnostics: "Review and copy sanitized diagnostics",
     };
-    ctx.AddCommand({
-        id: "review", title: "Review session and evidence", section: "session", requiresSession: true,
-        keywords: Object.values(actions).join(" "), enabled: local,
-        run: async () => {
+    const review = async (requested) => {
             if (!local()) return null;
             const { id, directory } = sessions.Routed();
             const run = async (args, allowStatus = false, dispatch = false) => {
@@ -50,7 +47,11 @@ module.exports = function register(ctx) {
             const readiness = ["readiness", "--directory", directory];
             const notes = ["project-notes", "--directory", directory];
             try {
-                const action = await choose("Review session", Object.entries(actions).map(([value,label]) => ({label,value})));
+                const action = requested || await choose("Review session", Object.entries(actions).map(([value,label]) => ({label,value})));
+                if (action === "metrics") {
+                    const {tools,retries,failedSteps,steps} = await run(receipt);
+                    return {retries,failedSteps,steps,busyMs:tools.busyMs,tools:tools.byTool || []};
+                }
                 const title = actions[action];
                 if (!title) return null;
                 const base = ["run", "--directory", directory, "--expect-directory", directory];
@@ -191,7 +192,13 @@ module.exports = function register(ctx) {
                         await show(title, await run(["evidence", file, "--verify", ...(source ? ["--source", source] : [])], true));
                     }
                 }
-                if (action === "recall") await show(title, await run([...notes, "--recall"]));
+                if (action === "recall") {
+                    const query = await prompt("Find shared notes · leave empty for all");
+                    if (query == null) return null;
+                    const result = await run([...notes, "--recall", ...(query ? ["--query",query] : [])]);
+                    const index = await choose("Shared notes · "+result.notes.length,result.notes.map((note,i)=>({label:note.title+" · "+note.text.slice(0,80),value:String(i)})));
+                    if (index != null) await show(result.notes[Number(index)].title,result.notes[Number(index)].text+"\n\n"+result.directory+"\n"+result.source);
+                }
                 if (action === "notes") {
                     const list = await run(notes);
                     const key = await choose(title, [{label:"New note", value:"new"}, ...list.map((note,i) => ({label:note.title,value:String(i)}))]);
@@ -258,6 +265,14 @@ module.exports = function register(ctx) {
                 await show("Review unavailable", "Check the local service and selected project. If a submission was interrupted, inspect the session before retrying.");
             }
             return null;
-        },
+    };
+    ctx.AddCommand({
+        id: "review", title: "Review session and evidence", section: "session", requiresSession: true,
+        keywords: Object.values(actions).join(" "), enabled: local,
+        run: () => review(),
     });
+    return async (action) => {
+        if (!local()) return show("Local session required", "Open a project on This computer to review skills or notes.");
+        return review(action);
+    };
 };

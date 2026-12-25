@@ -1,3 +1,4 @@
+import { usage } from "@opencode/util/account-routing"
 import { describe, expect } from "bun:test"
 import { AI, ai, type LanguageModel, Message } from "@opencode/ai/effect"
 import { ChatCompletions } from "@opencode/ai/apis"
@@ -669,6 +670,10 @@ describe("ModelResolver", () => {
           invoke(["missing", ...ids]).pipe(Effect.map((item) => item.credentialID)),
         )
         expect(used).toEqual([...ids, ids[0]])
+        usage.record(ids[1], 12, true, 60000)
+        expect((yield* invoke(ids)).credentialID).toBe(ids[0])
+        expect(usage.get(ids[1])).toMatchObject({ steps: 1, tokens: 12, errors: 1 })
+        expect(yield* Effect.flip(invoke([ids[1]]))).toBeInstanceOf(Integration.AuthorizationError)
         expect(yield* Effect.flip(invoke(["missing"]))).toBeInstanceOf(Integration.AuthorizationError)
       }).pipe(
         Effect.provide(

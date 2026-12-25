@@ -165,7 +165,14 @@ pub(super) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
 /// The models the search finds, each provider's together by name.
 fn groups(s: &dyn SettingsHost) -> Vec<(String, Vec<&Model>)> {
     let query = s.settings_pages().search.text.trim();
-    group_models_resolved(s.models(), query)
+    let mut groups = group_models_resolved(s.models(), query);
+    if s.settings_pages().selected_models_only {
+        groups.retain_mut(|(_, items)| {
+            items.retain(|model| s.model_visible(model));
+            !items.is_empty()
+        });
+    }
+    groups
 }
 
 fn toggle_provider_fold(s: &mut dyn SettingsHost, provider: &str, tx: &mut Tx) {
@@ -370,6 +377,17 @@ fn view_inner<H: ModelsHost>(s: &H, p: &Pal) -> El {
         }
     }
     let filter = <H as ModelsHost>::search_filter(p, &host.settings_pages().search);
+    let selected = host.settings_pages().selected_models_only;
+    let label = if selected { "✓ Hide unselected models" } else { "Hide unselected models" };
+    let toggle = row().key("settings-models-selected-only").role("button").label(label)
+        .h(32.0).center_y().px(8.0).radius(4.0).focus_default(p).hover(p.layer2)
+        .child(text(label).font(NAME).color(p.text))
+        .on_press(move |s: &mut H, tx: &mut Tx| <H as ModelsHost>::with_host_mut(s, |h| {
+            tx.instant();
+            h.settings_pages_mut().models_paint.reset();
+            h.settings_pages_mut().selected_models_only = !selected;
+        }));
+    let filter = col().w_full().gap(4.0).child(filter).child(toggle);
     models_page_frame(p, <H as ModelsHost>::switcher(s, p), filter, sections)
 }
 
