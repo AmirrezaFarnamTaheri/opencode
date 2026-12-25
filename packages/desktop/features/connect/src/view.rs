@@ -27,7 +27,7 @@ const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.
 /// sign-ins live in the MCPs dialog (`providers/connect/dialog.tsx:288,316`, `opencode#66897`).
 /// Go is listed only with a saved Go key, before OpenCode (`providers/connect/dialog.tsx`, `#65466`).
 // `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
-const POPULAR: [&str; 11] = ["opencode-go", "opencode", "openai", "anthropic", "claude-agent", "github-copilot", "antigravity-acp", "google-ai-plan", "google", "openrouter", "vercel"];
+const POPULAR: [&str; 12] = ["customapi", "opencode-go", "opencode", "openai", "anthropic", "claude-agent", "github-copilot", "antigravity-acp", "google-ai-plan", "google", "openrouter", "vercel"];
 
 /// Claude Agent is its own provider, but people look for a Claude plan under Anthropic, so the
 /// lists of providers to connect show it there (`providers/catalog/order.ts` `listedUnder`,
