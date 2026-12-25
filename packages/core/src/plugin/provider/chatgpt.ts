@@ -458,7 +458,14 @@ function request<A>(url: string, init: RequestInit, rejected?: string) {
     try: async (signal) => {
       const response = await fetch(url, { ...init, signal })
       if (response.ok) return response.json() as Promise<A>
-      if (rejected && Option.isSome(decodeInvalidGrant(await response.text()))) throw new SignInExpired(rejected)
+      if (response.status === 400) {
+        const invalidGrant = Option.isSome(decodeInvalidGrant(await response.text()))
+        if (invalidGrant && rejected) throw new SignInExpired(rejected)
+        if (invalidGrant)
+          throw new Error(
+            "ChatGPT rejected the authorization code. Start a fresh sign-in and complete it in the same browser window.",
+          )
+      }
       throw new Error(`Request failed: ${response.status}`)
     },
     catch: (cause) => cause,

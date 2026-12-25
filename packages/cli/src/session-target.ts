@@ -44,6 +44,7 @@ export async function resolveSessionTarget(input: {
 }): Promise<SessionTarget> {
   const selection = await selectSession(input)
   const selected = selection.session
+  if (input.fork && !selected) throw new Error("Session not found")
   const location =
     selection.location ??
     (await resolveLocation(
@@ -60,7 +61,11 @@ export async function resolveSessionTarget(input: {
     signal: input.signal,
   })
   const session =
-    selected ??
+    (selected && input.fork
+      ? await input.client.session.fork({ sessionID: selected.id }, ...requestOptions(input.signal)).catch((error) => {
+          throw new SessionTargetMutationError(error)
+        })
+      : selected) ??
     (await input.client.session
       .create(
         {
@@ -95,41 +100,20 @@ export function parseSessionTargetModel(value?: string): ModelRef | undefined {
   return { providerID: model.providerID, id: model.id, variant: model.variant }
 }
 
-async function selectSession(input: {
+export async function selectSession(input: {
   client: OpenCodeClient
   location?: { directory?: string }
   continue?: boolean
   session?: string
-  fork?: boolean
   signal?: AbortSignal
 }) {
   const explicit = input.session ? await findSession(input.client, input.session, input.signal) : undefined
-  if (input.session && !explicit) {
-    if (input.fork) throw new Error("Session not found")
-    return { session: undefined }
-  }
-  if (explicit)
-    return {
-      session: input.fork
-        ? await input.client.session
-            .fork({ sessionID: explicit.id }, ...requestOptions(input.signal))
-            .catch((error) => {
-              throw new SessionTargetMutationError(error)
-            })
-        : explicit,
-    }
+  if (input.session) return { session: explicit }
   if (!input.continue) return { session: undefined }
 
   const location = await resolveLocation(input.client, input.location, input.signal)
   const selected = await latestSession(input.client, location, undefined, input.signal)
-  if (!selected) return { session: undefined, location }
-  return {
-    session: input.fork
-      ? await input.client.session.fork({ sessionID: selected.id }, ...requestOptions(input.signal)).catch((error) => {
-          throw new SessionTargetMutationError(error)
-        })
-      : selected,
-  }
+  return { session: selected, location }
 }
 
 /** Create a new worktree of the location's project, keeping the caller's subfolder when the worktree has it. */

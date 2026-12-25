@@ -1,3 +1,6 @@
+import { SessionContextUsage } from "@opencode/core/session/context-usage"
+import * as Budget from "@opencode/core/session/budget"
+import { Clock } from "effect"
 import { describe, expect, test } from "bun:test"
 import {
   AIError,
@@ -98,6 +101,10 @@ import {
   Tracer,
 } from "effect"
 import { TestClock } from "effect/testing"
+import { Global } from "@opencode/util/global"
+import { FSUtil } from "@opencode/util/fs-util"
+import path from "path"
+import { tempGlobalLayer } from "./fixture/global"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
@@ -321,7 +328,9 @@ const transformTools = (registry: Tool.Interface, tools: Readonly<Record<string,
     Object.entries(tools).forEach(([name, tool]) => editor.add({ ...tool, name, options: options ?? tool.options })),
   )
 const layer = Layer.unwrap(
-  Effect.map(RunnerState, (state) => {
+  Effect.gen(function* () {
+    const state = yield* RunnerState
+    const globals = Layer.succeedContext(yield* Layer.build(tempGlobalLayer))
     const modelTransport = Layer.succeed(
       SessionModelTransport.Service,
       SessionModelTransport.Service.of({
@@ -491,6 +500,7 @@ const layer = Layer.unwrap(
       SessionModelTransport.node.replace(modelTransport),
     ]
     const runnerLayer = AppNodeBuilder.build(SessionRunnerLLM.node, [
+      Global.node.replace(globals),
       ...replacements,
       McpInstructions.node.replace(mcpInstructions),
     ])
@@ -550,6 +560,9 @@ const layer = Layer.unwrap(
     return AppNodeBuilder.build(
       LayerNode.group([
         Database.node,
+        Global.node,
+        FSUtil.node,
+        Location.node,
         Bus.node,
         Form.node,
         SessionProjector.node,
@@ -577,6 +590,7 @@ const layer = Layer.unwrap(
       ]),
       [
         TestDatabase.replacement,
+        Global.node.replace(globals),
         ...replacements,
         Bus.node.replace(Bus.configured({ persist: true })),
         LocationServiceMap.node.replace(promptLocationNode),
@@ -1071,6 +1085,36 @@ const watchRename = Effect.fnUntraced(function* (sessionID: Session.ID) {
 })
 
 describe("SessionRunnerLLM", () => {
+  scenario("stops provider dispatch when a child consumes the shared budget", function* (s) {
+    const child = Session.ID.make("ses_budget_child")
+    yield* insertSession(child, sessionID)
+    yield* s.db.update(SessionTable).set({ cost: 1 }).where(eq(SessionTable.id, child)).run()
+    yield* s.llm.push(TestLLM.text("Should not run", "budget"))
+    yield* s.admit("budget check")
+    const runner = yield* SessionRunner.Service
+    const error = yield* runner
+      .drain({ sessionID, at: { _tag: "Fresh", forced: true } })
+      .pipe(Effect.provideService(Budget.Limit, 1), Effect.flip)
+    expect(error).toMatchObject({ error: { type: "budget-exhausted" } })
+    expect(s.requests).toHaveLength(0)
+  })
+
+  scenario("blocks manual compaction at the shared budget", function* (s) {
+    yield* s.llm.push(TestLLM.text("Earlier answer", "text-history"))
+    yield* s.runPrompt("Earlier question")
+    s.requests.length = 0
+    const item = yield* s.session.compact({ sessionID, delivery: "steer" })
+    const runner = yield* SessionRunner.Service
+    yield* runner
+      .drain({ sessionID, at: { _tag: "Fresh", forced: true } })
+      .pipe(Effect.provideService(Budget.Limit, 0), Effect.exit)
+    expect(s.requests).toHaveLength(0)
+    expect((yield* s.messages).find((message) => message.id === item.id)).toMatchObject({
+      type: "compaction",
+      status: "failed",
+    })
+  })
+
   scenario("generates the title while the first model step is still running", function* (s) {
     yield* prepareTitleGeneration
 
@@ -1634,6 +1678,28 @@ describe("SessionRunnerLLM", () => {
       { role: "user", content: [{ type: "text", text: "Second" }] },
     ])
     expect(yield* s.messages).toHaveLength(2)
+  })
+
+  scenario("withdraws an expired shared project note in the next model request", function* (s) {
+    const global = yield* Global.Service
+    const location = yield* Location.Service
+    const fs = yield* FSUtil.Service
+    const file = path.join(global.config, "project-notes.json")
+    const now = yield* Clock.currentTimeMillis
+    const expiresAt = now + 1000
+    yield* fs.writeJson(file, [
+      { directory: location.project.directory, title: "Runtime", text: "Use Bun 1.4", shared: true, expiresAt },
+      { directory: location.project.directory, title: "Private", text: "Private note body", shared: false },
+    ])
+    yield* s.runPrompt("First")
+    expect(s.requests[0]?.system.map((part) => part.text).join("\n")).toContain("Use Bun 1.4")
+    expect(JSON.stringify(s.requests[0])).not.toContain("Private note body")
+
+    yield* TestClock.adjust("1 second")
+    yield* s.runPrompt("Second")
+    expect(s.requests[1]?.system).toEqual(s.requests[0]?.system)
+    expect(JSON.stringify(s.requests[1]?.messages)).toContain("The previously shared project notes no longer apply.")
+    expect(JSON.stringify(s.requests[1])).not.toContain("Private note body")
   })
 
   scenario("marks the initial instruction sync as baseline metadata", function* (s) {
@@ -4249,7 +4315,12 @@ describe("SessionRunnerLLM", () => {
     expect(JSON.stringify(s.requests[2].messages)).toContain("recovered-window")
     expect(JSON.stringify(s.requests[2].messages)).not.toContain('"encrypted":"native-window"')
     expect(yield* s.context).toMatchObject([
-      { type: "compaction", status: "completed", credentialID: s.credentialID, native: { messages: expect.any(Array) } },
+      {
+        type: "compaction",
+        status: "completed",
+        credentialID: s.credentialID,
+        native: { messages: expect.any(Array) },
+      },
       { type: "assistant" },
     ])
   })
@@ -4300,7 +4371,9 @@ describe("SessionRunnerLLM", () => {
       TestLLM.text("## Objective\n- Recover overflow", "text-summary"),
       TestLLM.text("Recovered", "text-final"),
     )
-    yield* s.runPrompt("Continue")
+    yield* s
+      .runPrompt("Continue")
+      .pipe(Effect.provideService(Budget.Limit, 1), Effect.provideService(Budget.Reservation, 0.75))
 
     expect(s.requests).toHaveLength(3)
     expect(userTexts(s.requests[1]).at(-1)).toContain("## Objective")
@@ -5354,7 +5427,11 @@ describe("SessionRunnerLLM", () => {
   scenario("promotes queued input after continuation ends", function* (s) {
     yield* s.admit("Start working")
 
-    yield* s.llm.push(TestLLM.toolCall("call-echo", "echo", { text: "hello" }), TestLLM.text("Done", "done"), TestLLM.text("Done", "done"))
+    yield* s.llm.push(
+      TestLLM.toolCall("call-echo", "echo", { text: "hello" }),
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+    )
 
     const first = yield* s.resumePaused
     yield* s.session.prompt({
@@ -5571,7 +5648,12 @@ describe("SessionRunnerLLM", () => {
   scenario("promotes steers before the next queued input", function* (s) {
     yield* s.admit("Start working")
 
-    yield* s.llm.push(TestLLM.text("Done", "done"), TestLLM.text("Done", "done"), TestLLM.text("Done", "done"), TestLLM.text("Done", "done"))
+    yield* s.llm.push(
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+      TestLLM.text("Done", "done"),
+    )
     const firstStream = yield* s.llm.gate()
 
     const first = yield* s.resume.pipe(Effect.forkChild)
@@ -6464,10 +6546,7 @@ describe("SessionRunnerLLM", () => {
     const registry = yield* Tool.Service
     yield* transformTools(registry, { permissionfail: permissionFail }, { codemode: false })
     yield* s.admit("Reject permission")
-    yield* s.llm.push(
-      TestLLM.toolCall("call-permission", "permissionfail", {}),
-      TestLLM.text("Done", "done"),
-    )
+    yield* s.llm.push(TestLLM.toolCall("call-permission", "permissionfail", {}), TestLLM.text("Done", "done"))
 
     yield* s.resume
 
@@ -7313,7 +7392,10 @@ describe("SessionRunnerLLM", () => {
       yield* Queue.take(scheduled)
       yield* TestClock.adjust("1599 millis")
       expect(s.requests).toHaveLength(1)
-      yield* TestClock.adjust("1201 millis")
+      yield* TestClock.adjust("801 millis")
+      // Wait for the retried request before advancing its simulated response latency.
+      yield* s.llm.wait(2)
+      yield* TestClock.adjust("400 millis")
       yield* Fiber.join(run)
 
       expect(s.requests).toHaveLength(2)
@@ -7646,7 +7728,14 @@ describe("SessionRunnerLLM", () => {
       })
       expect(yield* s.context).toMatchObject([
         { type: "user" },
-        Expected.assistant({ finish: "stop" }, kind === "reasoning" ? [Expected.reasoning("Thinking through the change")] : kind === "whitespace" ? [Expected.text("  \n\t ")] : []),
+        Expected.assistant(
+          { finish: "stop" },
+          kind === "reasoning"
+            ? [Expected.reasoning("Thinking through the change")]
+            : kind === "whitespace"
+              ? [Expected.text("  \n\t ")]
+              : [],
+        ),
         { type: "synthetic", text: nudge },
         Expected.assistant({ finish: "stop" }, [Expected.text("Finished")]),
       ])
@@ -7768,6 +7857,11 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[1]?.messages).toMatchObject([
       { role: "user", content: [{ type: "text", text: "Continue after rate limit" }] },
     ])
+    const { db } = yield* Database.Service
+    expect(yield* SessionContextUsage.latestRetry(db, sessionID)).toMatchObject({
+      attempt: 2,
+      error: { type: "provider.rate-limit" },
+    })
     expect(yield* recordedEventTypes(sessionID)).toContain("session.retry.scheduled.1")
     expect(yield* s.context).toMatchObject([
       Expected.user("Continue after rate limit"),
@@ -8861,9 +8955,7 @@ describe("SessionRunnerLLM", () => {
     expect(
       input.some(
         (item) =>
-          item.type === "message" &&
-          item.role === "user" &&
-          JSON.stringify(item.content).includes("web_search_call"),
+          item.type === "message" && item.role === "user" && JSON.stringify(item.content).includes("web_search_call"),
       ),
     ).toBe(false)
   })

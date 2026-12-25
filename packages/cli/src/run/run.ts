@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process"
+import { sameDirectory } from "@opencode/util/path"
+import { review, executeReviewed } from "./workflow"
 import { Service, type Endpoint } from "@opencode/client/effect/service"
 import { OpenCode, type SessionMessageAssistantTool } from "@opencode/client/promise"
 import { FSUtil } from "@opencode/util/fs-util"
@@ -7,7 +10,7 @@ import { open } from "node:fs/promises"
 import path from "node:path"
 import { readStdin, readStdinIfReady } from "../util/io"
 import { ServerConnection } from "../services/server-connection"
-import { createWorktreeLocation, parseSessionTargetModel, resolveSessionTarget } from "../session-target"
+import { createWorktreeLocation, parseSessionTargetModel, resolveSessionTarget, selectSession } from "../session-target"
 import { toolInlineInfo } from "@opencode/tui/mini/tool"
 import { runNonInteractivePrompt } from "./noninteractive"
 import { UI } from "./ui"
@@ -16,6 +19,13 @@ import { errorMessage } from "../util/error"
 
 export type RunCommandInput = {
   server: ServerConnection.Resolved
+  preview?: boolean
+  expectHead?: string
+  expectDirectory?: string
+  workflowSteps?: string
+  workflow?: string
+  recoverWorkflow?: string
+  approveWorkflow?: string
   message: string[]
   continue?: boolean
   session?: string
@@ -61,6 +71,89 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.worktree !== undefined && (input.continue || input.session))
     fail("--worktree starts a new session and cannot be combined with --continue or --session")
   const directory = process.cwd()
+  if (input.expectHead !== undefined && input.worktree !== undefined) fail("--expect-head cannot guard a new worktree")
+  if (input.expectDirectory !== undefined && input.worktree !== undefined)
+    fail("--expect-directory cannot guard a newly created worktree")
+  if (input.workflowSteps !== undefined && input.workflow !== undefined) fail("Choose a workflow file or inline steps")
+  const workflow = input.workflow ?? input.workflowSteps
+  if ((input.approveWorkflow !== undefined || input.recoverWorkflow !== undefined) && workflow === undefined)
+    fail("Workflow approval and recovery require --workflow")
+  if (workflow !== undefined) {
+    checkDirectory(input, directory)
+    const draft = await review(input, workflow)
+    if (input.preview) {
+      process.stdout.write(JSON.stringify(draft, null, 2) + "\n")
+      return
+    }
+    return executeReviewed(draft, input.approveWorkflow, signal, async (message, session) => {
+      checkDirectory(input, directory)
+      if (draft.recovery && session === draft.recovery.session) {
+        const endpoint = input.server.endpoint
+        const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
+        const sessionID = draft.recovery.session
+        const session = await client.session.get({ sessionID }, { signal })
+        if (!sameDirectory(session.location.directory, directory))
+          fail("Recovery requires the original session in the reviewed directory")
+        checkDirectory(input, session.location.directory)
+        const fork = await client.session.fork({ sessionID }, { signal }).catch((error: unknown) => {
+          if (!(error instanceof Error) || !("kind" in error) || error.kind !== "empty_session") throw error
+          return client.session.create(
+            {
+              model: session.model,
+              agent: session.agent,
+              location: { directory: session.location.directory },
+            },
+            { signal },
+          )
+        })
+        if (input.archived) await client.session.update({ sessionID: fork.id, archived: true }, { signal })
+        return execute({ ...input, session: fork.id }, { directory, message, files: [] }, endpoint, signal)
+      }
+      return execute({ ...input, session }, { directory, message, files: [] }, input.server.endpoint, signal)
+    })
+  }
+  if (input.preview) {
+    const endpoint = input.server.endpoint
+    const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
+    const { session } = await selectSession({
+      client,
+      location: { directory },
+      session: input.session,
+      continue: input.continue,
+      signal,
+    })
+    if (input.fork && !session) fail("Session not found")
+    checkDirectory(input, session?.location.directory ?? directory)
+    const { route } = await client.model.default(
+      {
+        preview: "true",
+        location: { directory: session?.location.directory ?? directory },
+        sessionID: session?.id,
+        agent: input.agent,
+        model: input.model,
+      },
+      { signal },
+    )
+    if (!route) fail("The server does not support route preview")
+    const report = {
+      modelSource: route.modelSource,
+      agentSource: route.agentSource,
+      defaultModel: route.modelSource === "server" ? route.model : undefined,
+      action: input.fork ? "fork" : session ? "resume" : "create",
+      session: session?.id ?? input.session,
+      directory: session?.location.directory ?? directory,
+      worktree: input.worktree,
+      model: route.model,
+      agent: route.agent,
+      autoApprove: Boolean(input.auto),
+      attachments: input.file.map((file) => path.resolve(directory, file)),
+      localGit: sameDirectory(session?.location.directory ?? directory, directory) ? checkout() : undefined,
+      previousOutcome: session?.outcome,
+      previousCost: session?.cost,
+    }
+    process.stdout.write(JSON.stringify(report, null, 2) + "\n")
+    return
+  }
   const argument = input.message.join(" ") || undefined
   // With a message argument, stdin is extra context: a shell pipe is read in full, but the open, silent
   // stdin that spawn's default stdio gives a child must not hold the run.
@@ -107,6 +200,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     agent: input.agent,
     environment: input.server.service ? Env.session() : undefined,
     prepare: async (next) => {
+      checkDirectory(input, next.location.directory)
       if (explicit?.variant && !next.model)
         throw new RunTargetError("Cannot select a variant before selecting a model", next.session?.id)
       return { model: next.model, agent: next.agent }
@@ -117,6 +211,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     return undefined
   })
   if (!target) return
+  checkDirectory(input, target.session.location.directory)
   const title =
     !target.resume && input.title !== undefined
       ? input.title || prepared.message.slice(0, 50) + (prepared.message.length > 50 ? "..." : "")
@@ -143,6 +238,54 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     renderTool: (part) => renderTool(part, target.location.directory),
     renderToolError: (part) => renderToolError(part, target.location.directory),
   }).catch((error) => reportRunError(input, errorMessage(error), target.session.id))
+  return target.session.id
+}
+
+function git(...args: string[]) {
+  try {
+    return execFileSync("git", ["--no-optional-locks", ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trimEnd()
+  } catch {
+    return undefined
+  }
+}
+
+function checkout() {
+  const head = git("rev-parse", "--verify", "HEAD")
+  if (!head) return
+  const files = git(
+    "-c",
+    "core.fsmonitor=false",
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--no-renames",
+    "--ignore-submodules=all",
+  )
+    ?.split("\0")
+    .filter(Boolean)
+  return {
+    head,
+    branch: git("symbolic-ref", "--short", "HEAD"),
+    count: files?.length,
+    truncated: files ? files.length > 100 : undefined,
+    changes: files?.slice(0, 100),
+  }
+}
+
+function checkDirectory(input: RunCommandInput, actual: string) {
+  if (
+    input.expectHead !== undefined &&
+    (!sameDirectory(actual, process.cwd()) ||
+      (!input.server.service && !input.server.standalone) ||
+      input.expectHead !== git("rev-parse", "--verify", "HEAD"))
+  )
+    throw new Error("--expect-head requires the current local session directory at the reviewed commit.")
+  if (input.expectDirectory !== undefined && !sameDirectory(path.resolve(input.expectDirectory), actual))
+    throw new Error("Session directory differs from --expect-directory. Preview the session before continuing.")
 }
 
 export function mergeInput(message: string | undefined, piped: string | undefined) {

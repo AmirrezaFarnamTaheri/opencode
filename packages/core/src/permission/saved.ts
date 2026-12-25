@@ -9,6 +9,36 @@ import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { PermissionTable } from "./sql.js"
 import { PermissionSaved } from "@opencode/schema/permission-saved"
 
+// Only the server operator can set a maximum age. Repository settings cannot extend it.
+export const MaxAge = Context.Reference<number | undefined>("@opencode/PermissionSaved/MaxAge", {
+  defaultValue: () => {
+    const raw = process.env.OPENCODE_SAVED_PERMISSION_MAX_AGE_MS
+    if (raw === undefined) return undefined
+    const age = Number(raw)
+    return Number.isSafeInteger(age) && age > 0 ? age : 0
+  },
+})
+
+export const ActionAges = Context.Reference<ReadonlyMap<string, number>>("@opencode/PermissionSaved/ActionAges", {
+  defaultValue: () => {
+    const raw = process.env.OPENCODE_PERMISSION_ACTION_AGES_MS
+    if (raw === undefined) return new Map()
+    try {
+      const ages = JSON.parse(raw)
+      if (
+        ages &&
+        typeof ages === "object" &&
+        !Array.isArray(ages) &&
+        Object.values(ages).every((value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+      )
+        return new Map<string, number>(Object.entries(ages))
+    } catch {
+      // Invalid policy must never make saved approvals last longer.
+    }
+    return new Map([["*", 0]])
+  },
+})
+
 export const ID = PermissionSaved.ID
 export type ID = typeof ID.Type
 
@@ -16,6 +46,8 @@ export const Info = PermissionSaved.Info
 export type Info = typeof Info.Type
 
 export interface ListInput {
+  readonly requestedAction?: string
+  readonly includeInactive?: boolean
   readonly projectID?: Project.ID
 }
 
@@ -62,7 +94,21 @@ const layer = Layer.effect(
         .where(input?.projectID ? eq(PermissionTable.project_id, input.projectID) : undefined)
         .all()
         .pipe(Effect.orDie)
-      return rows.map(info)
+      const age = yield* MaxAge
+      const ages = yield* ActionAges
+      if (input?.includeInactive || (age === undefined && !ages.size)) return rows.map(info)
+      const now = Date.now()
+      return rows
+        .filter((row) => {
+          const limit = Math.min(
+            age ?? Infinity,
+            ages.get("*") ?? Infinity,
+            ages.get(row.action) ?? Infinity,
+            ages.get(input?.requestedAction ?? row.action) ?? Infinity,
+          )
+          return row.time_updated <= now && now - row.time_updated < limit
+        })
+        .map(info)
     })
 
     const add = Effect.fn("PermissionSaved.add")(function* (input: AddInput) {
@@ -77,7 +123,10 @@ const layer = Layer.effect(
             resource,
           })),
         )
-        .onConflictDoNothing()
+        .onConflictDoUpdate({
+          target: [PermissionTable.project_id, PermissionTable.action, PermissionTable.resource],
+          set: { time_updated: Date.now() },
+        })
         .run()
         .pipe(Effect.orDie)
     })

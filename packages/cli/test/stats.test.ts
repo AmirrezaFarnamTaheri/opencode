@@ -74,6 +74,23 @@ describe("stats rendering", () => {
     expect(output).not.toContain("activity")
   })
 
+  test("shows failed and unfinished calls separately at both widths", () => {
+    const totals = { calls: 10, succeeded: 7, failed: 2, unfinished: 1 }
+    const report: SessionStatsInfo = {
+      ...stats,
+      tools: { mode: "detail", totals, usage: [{ ...totals, name: "private_tool", durationP50: 250 }] },
+    }
+    const narrow = renderStats(report, options({ tools: true, width: 48 }))
+    const wide = renderStats(report, options({ tools: true, width: 80 }))
+    for (const output of [narrow, wide]) {
+      expect(output).toContain("Succeeded: 7 · Failed: 2 · Unfinished: 1")
+      expect(output).toContain("250ms")
+    }
+    expect(narrow).toContain("7 ok · 2 failed · 1 unfinished")
+    expect(renderStats(report, options({ tools: true, width: 24 }))).toMatch(/2 failed\s+1 unfinished/)
+    expect(wide).toMatch(/private_tool +10 +7 +2 +1 +250ms/)
+  })
+
   test("shows when detail tables omit rows", () => {
     const output = renderStats(
       {

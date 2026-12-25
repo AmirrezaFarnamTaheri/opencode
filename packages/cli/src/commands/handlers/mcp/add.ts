@@ -2,7 +2,8 @@ import { EOL } from "node:os"
 import path from "node:path"
 import { readFile, stat, writeFile } from "node:fs/promises"
 import { Effect, Option } from "effect"
-import { applyEdits, modify } from "jsonc-parser"
+import { Flock } from "@opencode/util/flock"
+import { applyEdits, modify, parse, type ParseError } from "jsonc-parser"
 import { Global } from "@opencode/util/global"
 import { Commands } from "../../commands"
 import { Runtime } from "../../../framework/runtime"
@@ -32,7 +33,7 @@ export default Runtime.handler(
 
     const global = yield* Global.Service
     const configPath = yield* Effect.promise(() => resolveConfigPath(input.global ? global.config : process.cwd()))
-    yield* Effect.promise(() => write(configPath, input.name, server))
+    yield* Effect.tryPromise(() => write(configPath, input.name, server, global.state))
     process.stdout.write(`MCP server "${input.name}" added to ${configPath}` + EOL)
   }),
 )
@@ -56,13 +57,23 @@ export async function resolveConfigPath(directory: string) {
   return candidates[0]
 }
 
-async function write(configPath: string, name: string, server: unknown) {
-  const text = await readFile(configPath, "utf8").catch((error) => {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") return "{}"
-    throw error
-  })
-  const edits = modify(text, ["mcp", "servers", name], server, {
-    formattingOptions: { tabSize: 2, insertSpaces: true },
-  })
-  await writeFile(configPath, applyEdits(text, edits))
+export async function write(configPath: string, name: string, server: unknown, state: string, addOnly = false) {
+  const lock = await Flock.acquire(configPath, { dir: path.join(state, "locks") })
+  try {
+    const text = await readFile(configPath, "utf8").catch((error) => {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") return "{}"
+      throw error
+    })
+    const errors: ParseError[] = []
+    const data = parse(text, errors, { allowTrailingComma: true })
+    if (errors.length || !data || typeof data !== "object" || Array.isArray(data))
+      throw new Error("Invalid OpenCode configuration")
+    if (addOnly && Object.hasOwn(data.mcp?.servers ?? {}, name)) throw new Error("Connector already exists")
+    const edits = modify(text, ["mcp", "servers", name], server, {
+      formattingOptions: { tabSize: 2, insertSpaces: true },
+    })
+    await writeFile(configPath, applyEdits(text, edits))
+  } finally {
+    await lock.release()
+  }
 }

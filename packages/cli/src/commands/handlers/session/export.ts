@@ -1,3 +1,4 @@
+import { receipt } from "./receipt"
 import { autocomplete, cancel, intro, isCancel, log, outro } from "@clack/prompts"
 import { OpenCode } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
@@ -67,15 +68,73 @@ export default Runtime.handler(
             return selected
           })
       if (!sessionID) return
-      const data = yield* Effect.tryPromise({
-        try: () => client.experimental.session.export({ sessionID, sanitize: input.sanitize }),
-        catch: (cause) => cause,
-      })
-      process.stdout.write(JSON.stringify(data, null, 2) + EOL)
+      const baselineID = Option.getOrUndefined(input.compare)
+      const required = Option.getOrUndefined(input.requireTool)
+      const verify = (data: Parameters<typeof receipt>[0]) => {
+        if (required === undefined) return
+        const call = receipt(data, false).tools.calls?.findLast((item) => item.name === required)
+        if (call?.status === "completed") return
+        process.stderr.write("Required tool has no completed final call." + EOL)
+        process.exitCode = 1
+      }
+      const exportData = (sessionID: string) =>
+        Effect.tryPromise({
+          try: async (signal) => {
+            const data = await client.experimental.session.export({ sessionID, sanitize: input.sanitize }, { signal })
+            if (!input.receipt && required === undefined && baselineID === undefined) return data
+            const messages: (typeof data.messages)[number][] = []
+            const seen = new Set<string>()
+            let cursor: string | undefined
+            do {
+              const page = await client.message.list(
+                { sessionID, ...(cursor ? { cursor } : { order: "asc" as const }), limit: 200 },
+                { signal },
+              )
+              messages.push(...page.data)
+              cursor = page.cursor.next ?? undefined
+              if (cursor && seen.has(cursor)) throw new Error("Repeated history cursor")
+              if (cursor) seen.add(cursor)
+            } while (cursor)
+            return { ...data, messages }
+          },
+          catch: (cause) => cause,
+        })
+      if (baselineID !== undefined) {
+        const [baselineData, currentData] = yield* Effect.all([exportData(baselineID), exportData(sessionID)], {
+          concurrency: 2,
+        })
+        verify(currentData)
+        const baseline = receipt(baselineData, input.sanitize)
+        const current = receipt(currentData, input.sanitize)
+        const before = new Map(baseline.tools.byTool?.map((row) => [row.name, row]))
+        const after = new Map(current.tools.byTool?.map((row) => [row.name, row]))
+        const delta = {
+          byTool: input.sanitize
+            ? undefined
+            : Array.from(new Set([...before.keys(), ...after.keys()]), (name) => ({
+                name,
+                cumulativeMs: (after.get(name)?.cumulativeMs ?? 0) - (before.get(name)?.cumulativeMs ?? 0),
+                failed: (after.get(name)?.failed ?? 0) - (before.get(name)?.failed ?? 0),
+              })).sort((a, b) => b.cumulativeMs - a.cumulativeMs),
+          cost: current.cost - baseline.cost,
+          steps: current.steps - baseline.steps,
+          failedSteps: current.failedSteps - baseline.failedSteps,
+          cumulativeMs: current.tools.cumulativeMs - baseline.tools.cumulativeMs,
+          busyMs: current.tools.busyMs - baseline.tools.busyMs,
+          changedFileCount: current.changedFileCount - baseline.changedFileCount,
+        }
+        process.stdout.write(JSON.stringify({ baseline, current, delta }, null, 2) + EOL)
+        return
+      }
+      const data = yield* exportData(sessionID)
+      verify(data)
+      process.stdout.write(
+        JSON.stringify(input.receipt || required !== undefined ? receipt(data, input.sanitize) : data, null, 2) + EOL,
+      )
     }).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
-          process.stderr.write(errorMessage(error) + EOL)
+          process.stderr.write((input.sanitize ? "Session export failed" : errorMessage(error)) + EOL)
           process.exitCode = 1
         }),
       ),

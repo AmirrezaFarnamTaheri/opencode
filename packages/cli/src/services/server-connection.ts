@@ -1,5 +1,6 @@
 import { Service, type Endpoint, type EnsureOptions } from "@opencode/client/effect/service"
 import { ClientError, isUnauthorizedError, OpenCode } from "@opencode/client/promise"
+import { isAbsolute } from "node:path"
 import { OPENCODE_VERSION } from "../version"
 import { Effect, Option, Redacted } from "effect"
 import { Server, Standalone } from "../commands/commands"
@@ -46,6 +47,14 @@ export const resolve = Effect.fn("cli.server-connection.resolve")(function* (arg
       process.stderr.write(
         `Warning: Server at ${endpoint.url} has version ${health.version}; this client is ${OPENCODE_VERSION}. Continuing anyway.\n`,
       )
+    return { endpoint } satisfies Resolved
+  }
+  const desktopRegistration = process.env.OPENCODE_DESKTOP_CLI_REGISTRATION
+  if (!standalone && desktopRegistration !== undefined) {
+    if (!isAbsolute(desktopRegistration))
+      return yield* Effect.fail(new Error("Desktop service registration must be an absolute path"))
+    const endpoint = yield* Service.discover({ file: desktopRegistration })
+    if (!endpoint) return yield* Effect.fail(new Error("The Desktop service is no longer available"))
     return { endpoint } satisfies Resolved
   }
   if (standalone || (yield* ServiceConfig.read()).disabled === true) {

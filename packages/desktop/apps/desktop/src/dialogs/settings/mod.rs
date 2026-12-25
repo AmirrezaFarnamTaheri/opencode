@@ -542,7 +542,7 @@ impl SettingsHost for App {
     }
 
     fn can_toggle_local_server(&self) -> bool {
-        self.live() && crate::servers::has_local_server_slot()
+        self.live() && crate::servers::has_local_server_slot() && !crate::servers::local_server_forced_enabled()
     }
 
     fn local_server_disabled(&self) -> bool {

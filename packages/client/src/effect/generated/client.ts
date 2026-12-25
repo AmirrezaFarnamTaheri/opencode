@@ -1040,7 +1040,15 @@ const EndpointModelList = (raw: RawClient["server.model"]) => (input?: ModelList
 
 const EndpointModelDefault = (raw: RawClient["server.model"]) => (input?: ModelDefaultInput) =>
   preserveEffect<ModelDefaultOutput>()(
-    raw["model.default"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["model.default"]({
+      query: {
+        location: input?.["location"],
+        preview: input?.["preview"],
+        sessionID: input?.["sessionID"],
+        agent: input?.["agent"],
+        model: input?.["model"],
+      },
+    }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupModel = (raw: RawClient["server.model"]) => ({
@@ -1488,10 +1496,9 @@ const EndpointPermissionRequestList = (raw: RawClient["server.permission"]) => (
 
 const EndpointPermissionSavedList = (raw: RawClient["server.permission"]) => (input?: PermissionSavedListInput) =>
   preserveEffect<PermissionSavedListOutput>()(
-    raw["permission.saved.list"]({ query: { projectID: input?.["projectID"] } }).pipe(
-      Effect.mapError(mapClientError),
-      Effect.map((value) => value.data),
-    ),
+    raw["permission.saved.list"]({
+      query: { includeInactive: input?.["includeInactive"], projectID: input?.["projectID"] },
+    }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointPermissionSavedUpdate = (raw: RawClient["server.permission"]) => (input: PermissionSavedUpdateInput) =>

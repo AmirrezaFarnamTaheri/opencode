@@ -1563,8 +1563,25 @@ export type ModelListInput = {
 export type ModelListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Model.Info> }
 export type ModelListOperation<E = never> = (input?: ModelListInput) => Effect.Effect<ModelListOutput, E>
 
-export type ModelDefaultInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
-export type ModelDefaultOutput = { readonly location: Location.PublicRef; readonly data: Model.Info | undefined }
+export type ModelDefaultInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly preview?: "true" | undefined
+  readonly sessionID?: Session.ID | undefined
+  readonly agent?: Agent.ID | undefined
+  readonly model?: string | undefined
+}
+export type ModelDefaultOutput = {
+  readonly location: Location.PublicRef
+  readonly data: Model.Info | undefined
+  readonly route?:
+    | {
+        readonly agent: Agent.ID
+        readonly model: Model.Ref
+        readonly agentSource: "override" | "session" | "server"
+        readonly modelSource: "override" | "session" | "agent" | "previous" | "server"
+      }
+    | undefined
+}
 export type ModelDefaultOperation<E = never> = (input?: ModelDefaultInput) => Effect.Effect<ModelDefaultOutput, E>
 
 export interface ModelApi<E = never> {
@@ -2075,8 +2092,14 @@ export type PermissionRequestListOperation<E = never> = (
   input?: PermissionRequestListInput,
 ) => Effect.Effect<PermissionRequestListOutput, E>
 
-export type PermissionSavedListInput = { readonly projectID?: Project.ID | undefined }
-export type PermissionSavedListOutput = ReadonlyArray<PermissionSaved.Info>
+export type PermissionSavedListInput = {
+  readonly includeInactive?: "true" | undefined
+  readonly projectID?: Project.ID | undefined
+}
+export type PermissionSavedListOutput = {
+  readonly data: ReadonlyArray<PermissionSaved.Info>
+  readonly policy: { readonly globalMs: number | null; readonly actionMs: { readonly [x: string]: number } }
+}
 export type PermissionSavedListOperation<E = never> = (
   input?: PermissionSavedListInput,
 ) => Effect.Effect<PermissionSavedListOutput, E>

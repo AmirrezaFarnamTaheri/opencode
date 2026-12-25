@@ -1,3 +1,4 @@
+import * as Pools from "@opencode/core/account-pools"
 import { Integration } from "@opencode/core/integration"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -53,20 +54,36 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
       .handle(
         "integration.list",
         Effect.fnUntraced(function* () {
+          const pools = yield* Pools.Config
           const service = yield* Integration.Service
           const current = yield* statements()
           return yield* response(
-            service
-              .list()
-              .pipe(
-                Effect.map((integrations) =>
-                  integrations.filter(
+            service.list().pipe(
+              Effect.map((integrations) =>
+                integrations
+                  .filter(
                     (integration) =>
                       isMcp(integration) ||
                       ManagedPolicy.decision(current, "integration.connect", integration.id) !== "deny",
-                  ),
-                ),
+                  )
+                  .map((integration) => {
+                    if (!pools || isMcp(integration)) return integration
+                    try {
+                      const ids = Pools.members(pools, "provider:" + integration.id)
+                      if (!ids) return integration
+                      const members = integration.connections.flatMap((c) =>
+                        c.type === "credential" && ids.includes(c.id) ? [c.id] : [],
+                      )
+                      return {
+                        ...integration,
+                        metadata: { ...integration.metadata, accountPool: { members, configured: ids.length } },
+                      }
+                    } catch {
+                      return { ...integration, metadata: { ...integration.metadata, accountPool: { invalid: true } } }
+                    }
+                  }),
               ),
+            ),
           )
         }),
       )

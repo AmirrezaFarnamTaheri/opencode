@@ -3157,6 +3157,24 @@ pub struct ExperimentalSessionContextUsageInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionContextUsageInfoSavedApprovalPolicy {
+    #[serde(rename = "globalMs", default)]
+    pub global_ms: Option<i64>,
+    #[serde(rename = "actionMs")]
+    pub action_ms: IndexMap<String, i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionContextUsageInfoBudget {
+    pub limit: SessionMessageShellExit,
+    pub recorded: SessionMessageShellExit,
+    pub reserved: SessionMessageShellExit,
+    #[serde(default)]
+    pub estimate: Option<SessionMessageShellExit>,
+    pub blocked: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct SessionContextUsageWindow {
     pub measured: i64,
     pub limit: i64,
@@ -3332,6 +3350,12 @@ pub struct SessionContextUsageInfo {
     pub compacted: bool,
     #[serde(rename = "compactionCount")]
     pub compaction_count: i64,
+    #[serde(rename = "lastRetry", default, skip_serializing_if = "Option::is_none")]
+    pub last_retry: Option<SessionMessageAssistantRetry>,
+    #[serde(rename = "savedApprovalPolicy", default, skip_serializing_if = "Option::is_none")]
+    pub saved_approval_policy: Option<SessionContextUsageInfoSavedApprovalPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<SessionContextUsageInfoBudget>,
     #[serde(rename = "estimatedTotal")]
     pub estimated_total: i64,
     pub window: SessionContextUsageWindow,
@@ -5987,6 +6011,38 @@ pub struct ModelListOutput {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ModelDefaultInput {
     pub location: Option<LocationQueryInput>,
+    pub preview: Option<String>,
+    pub session_id: Option<SessionID>,
+    pub agent: Option<AgentID>,
+    pub model: Option<String>,
+}
+
+literal_enum! {
+ModelDefaultOutputRouteAgentSource {
+    Override => "override",
+    Session => "session",
+    Server => "server",
+}
+}
+
+literal_enum! {
+ModelDefaultOutputRouteModelSource {
+    Override => "override",
+    Session => "session",
+    Agent => "agent",
+    Previous => "previous",
+    Server => "server",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelDefaultOutputRoute {
+    pub agent: AgentID,
+    pub model: ModelRef,
+    #[serde(rename = "agentSource")]
+    pub agent_source: ModelDefaultOutputRouteAgentSource,
+    #[serde(rename = "modelSource")]
+    pub model_source: ModelDefaultOutputRouteModelSource,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5994,6 +6050,8 @@ pub struct ModelDefaultOutput {
     pub location: LocationPublicRef,
     #[serde(default)]
     pub data: Option<ModelInfo>,
+    #[serde(default, deserialize_with = "crate::de::double_option", skip_serializing_if = "Option::is_none")]
+    pub route: Option<Option<ModelDefaultOutputRoute>>,
 }
 
 /// Input of `Client::experimental_generate_text`.
@@ -8423,6 +8481,7 @@ pub struct PermissionRequestListOutput {
 /// Input of `Client::permission_saved_list`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PermissionSavedListInput {
+    pub include_inactive: Option<String>,
     pub project_id: Option<ProjectID>,
 }
 
@@ -8438,8 +8497,46 @@ pub struct PermissionSavedInfo {
     pub time: BlobImageTime,
 }
 
-/// Output of `Client::permission_saved_list`.
-pub type PermissionSavedListOutput = Vec<PermissionSavedInfo>;
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum PermissionSavedListOutputPolicyActionMsValue {
+    Number(#[serde(serialize_with = "crate::ser::number")] f64),
+    String(String),
+    /// A shape this client does not know, kept as it arrived.
+    Unknown(serde_json::Value),
+}
+
+impl<'de> Deserialize<'de> for PermissionSavedListOutputPolicyActionMsValue {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::de::union(deserializer, Self::from_raw)
+    }
+}
+
+impl PermissionSavedListOutputPolicyActionMsValue {
+    fn from_raw(raw: &crate::de::Raw) -> Result<Self, serde_json::Error> {
+        if let Ok(member) = raw.decode() {
+            return Ok(Self::Number(member));
+        }
+        if let Ok(member) = raw.decode() {
+            return Ok(Self::String(member));
+        }
+        raw.unknown().map(Self::Unknown)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PermissionSavedListOutputPolicy {
+    #[serde(rename = "globalMs", default)]
+    pub global_ms: Option<SessionMessageShellExit>,
+    #[serde(rename = "actionMs")]
+    pub action_ms: IndexMap<String, PermissionSavedListOutputPolicyActionMsValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PermissionSavedListOutput {
+    pub data: Vec<PermissionSavedInfo>,
+    pub policy: PermissionSavedListOutputPolicy,
+}
 
 /// Input of `Client::permission_saved_update`.
 #[derive(Debug, Clone, PartialEq, Default)]

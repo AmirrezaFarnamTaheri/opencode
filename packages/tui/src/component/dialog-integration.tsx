@@ -57,14 +57,18 @@ const INTEGRATION_PRIORITY: Record<string, number> = {
   anthropic: 4,
   "claude-agent": 5,
   "github-copilot": 6,
-  google: 7,
+  "antigravity-acp": 7,
+  google: 8,
 }
 
 // Claude Agent is its own integration and provider. Anthropic's row offers its sign-in and lists its account, since
 // that is where people look for a Claude subscription.
 const LISTED_UNDER: Record<string, string> = { "claude-agent": "anthropic" }
 // Extra search terms for integrations people look up by a related product name, without changing the displayed label.
-const SEARCH_TERMS: Record<string, string[]> = { "google-ai-plan": ["antigravity", "agy", "gemini"] }
+const SEARCH_TERMS: Record<string, string[]> = {
+  "google-ai-plan": ["gemini", "ultra"],
+  "antigravity-acp": ["agy", "antigravity"],
+}
 
 type ConnectMethod = Exclude<IntegrationInfo["methods"][number], { type: "env" }>
 type ConnectChoice = { integration: IntegrationInfo; method: ConnectMethod }

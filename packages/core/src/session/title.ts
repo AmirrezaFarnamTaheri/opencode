@@ -1,3 +1,4 @@
+import * as Budget from "./budget.js"
 export * as SessionTitle from "./title.js"
 
 import { isDeepStrictEqual } from "node:util"
@@ -96,29 +97,38 @@ export const layer = Layer.effect(
       })
       if (prepared.event.result !== undefined) return prepared.event.result
       const metadataKey = prepared.request.model.api.metadataKey ?? prepared.request.model.provider
-      yield* llm.stream(prepared.request, prepared.options).pipe(
-        Stream.runForEach((event) => {
-          // Responses can classify a text block only when it ends; filter after the stream completes.
-          if (event.type === "text-start" || event.type === "text-delta" || event.type === "text-end") {
-            const phase = event.native?.[metadataKey]?.phase
-            if (phase === "commentary") commentary.add(event.id)
-            if (phase === "final_answer" || phase === null) commentary.delete(event.id)
-          }
-          if (event.type === "text-delta") chunks.push({ id: event.id, text: event.text })
-          if (event.type === "finish") {
-            const step = SessionUsage.record(event.usage, input.model.cost)
-            usage = usage ? SessionUsage.add(usage, step) : step
-          }
-          return Effect.void
+      yield* Budget.withReservation(
+        db,
+        input.session.id,
+        Effect.gen(function* () {
+          yield* llm.stream(prepared.request, prepared.options).pipe(
+            Stream.runForEach((event) => {
+              // Responses can classify a text block only when it ends; filter after the stream completes.
+              if (event.type === "text-start" || event.type === "text-delta" || event.type === "text-end") {
+                const phase = event.native?.[metadataKey]?.phase
+                if (phase === "commentary") commentary.add(event.id)
+                if (phase === "final_answer" || phase === null) commentary.delete(event.id)
+              }
+              if (event.type === "text-delta") chunks.push({ id: event.id, text: event.text })
+              if (event.type === "finish") {
+                const step = SessionUsage.record(event.usage, input.model.cost)
+                usage = usage ? SessionUsage.add(usage, step) : step
+              }
+              return Effect.void
+            }),
+            Effect.catchTag("AI.Error", () =>
+              Effect.sync(() => {
+                failed = true
+              }),
+            ),
+            Effect.onInterrupt(() => recordUsage.pipe(Effect.asVoid)),
+          )
+          yield* recordUsage
         }),
-        Effect.catchTag("AI.Error", () =>
-          Effect.sync(() => {
-            failed = true
-          }),
-        ),
-        Effect.onInterrupt(() => recordUsage.pipe(Effect.asVoid)),
+        Effect.sync(() => {
+          failed = true
+        }),
       )
-      yield* recordUsage
       if (failed) return
       return chunks
         .filter((chunk) => !commentary.has(chunk.id))

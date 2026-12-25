@@ -72,6 +72,9 @@ const Handlers = Runtime.handlers(Commands, {
     "heap-dump": () => import("./commands/handlers/debug/heap-dump"),
     paths: () => import("./commands/handlers/debug/paths"),
   },
+  readiness: () => import("./commands/handlers/readiness"),
+  evidence: () => import("./commands/handlers/evidence"),
+  marketplace: () => import("./commands/handlers/marketplace"),
   mcp: {
     list: () => import("./commands/handlers/mcp/list"),
     add: () => import("./commands/handlers/mcp/add"),
@@ -86,6 +89,9 @@ const Handlers = Runtime.handlers(Commands, {
     remove: () => import("./commands/handlers/plugin/remove"),
   },
   models: () => import("./commands/handlers/models"),
+  "skill-review": () => import("./commands/handlers/skill-review"),
+  "dependency-map": () => import("./commands/handlers/dependency-map"),
+  "project-notes": () => import("./commands/handlers/project-notes"),
   stats: () => import("./commands/handlers/stats"),
   mini: () => import("./commands/handlers/mini"),
   run: () => import("./commands/handlers/run"),
@@ -99,6 +105,7 @@ const Handlers = Runtime.handlers(Commands, {
   reload: () => import("./commands/handlers/reload"),
   session: {
     list: () => import("./commands/handlers/session/list"),
+    inspect: () => import("./commands/handlers/session/inspect"),
     delete: () => import("./commands/handlers/session/delete"),
     export: () => import("./commands/handlers/session/export"),
     import: () => import("./commands/handlers/session/import"),

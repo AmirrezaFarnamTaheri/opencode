@@ -295,6 +295,7 @@ trait ExtensionsOps {
     fn switcher(&self, p: &Pal) -> Option<El>;
     fn wire_tab(&self, pill: El, tab: ExtensionsTab) -> El;
     fn wire_check_updates(&self, btn: Button) -> Button;
+    fn wire_import_catalog(&self, btn: Button) -> Button;
     fn wire_update_plugin(&self, btn: Button, target: String) -> Button;
     fn mcp_row_parts(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, server: &McpServer) -> (El, El, Option<El>, El);
     fn skill_name(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: String, skill: &SkillInfo) -> El;
@@ -306,6 +307,9 @@ const _: Option<&dyn ExtensionsOps> = None;
 
 fn wire_tab_for<H: ConsoleHost>(pill: El, tab: ExtensionsTab) -> El {
     pill.on_press(move |s: &mut H, tx: &mut Tx| <H as ConsoleHost>::with_host_mut(s, |h| select_tab(h, tab, tx)))
+}
+fn wire_import_catalog_for<H: ConsoleHost>(btn: Button) -> Button {
+    btn.on_press(|s: &mut H, tx: &mut Tx| <H as ConsoleHost>::with_host_mut(s, |h| h.run_command("details.marketplace", tx)))
 }
 fn wire_check_updates_for<H: ConsoleHost>(btn: Button) -> Button {
     btn.on_press(|s: &mut H, tx: &mut Tx| <H as ConsoleHost>::with_host_mut(s, |h| dispatch_update_impl(h, UpdateEvent::CheckRequested, tx)))
@@ -321,6 +325,7 @@ fn wire_update_plugin_for<H: ConsoleHost>(btn: Button, target: String) -> Button
 impl<H: SettingsHost + PopupHost + 'static> ExtensionsOps for H {
     fn switcher(&self, p: &Pal) -> Option<El> { super::servers::switcher(self, p) }
     fn wire_tab(&self, pill: El, tab: ExtensionsTab) -> El { wire_tab_for::<H>(pill, tab) }
+    fn wire_import_catalog(&self, btn: Button) -> Button { wire_import_catalog_for::<H>(btn) }
     fn wire_check_updates(&self, btn: Button) -> Button { wire_check_updates_for::<H>(btn) }
     fn wire_update_plugin(&self, btn: Button, target: String) -> Button { wire_update_plugin_for::<H>(btn, target) }
     fn mcp_row_parts(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, server: &McpServer) -> (El, El, Option<El>, El) {
@@ -345,6 +350,7 @@ struct WasmExtensionsOps<'a, H> {
 impl<H: 'static> ExtensionsOps for WasmExtensionsOps<'_, H> {
     fn switcher(&self, p: &Pal) -> Option<El> { split_bridge::servers_switcher(self.host, p) }
     fn wire_tab(&self, pill: El, tab: ExtensionsTab) -> El { wire_tab_for::<H>(pill, tab) }
+    fn wire_import_catalog(&self, btn: Button) -> Button { wire_import_catalog_for::<H>(btn) }
     fn wire_check_updates(&self, btn: Button) -> Button { wire_check_updates_for::<H>(btn) }
     fn wire_update_plugin(&self, btn: Button, target: String) -> Button { wire_update_plugin_for::<H>(btn, target) }
     fn mcp_row_parts(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, server: &McpServer) -> (El, El, Option<El>, El) {
@@ -402,7 +408,11 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ExtensionsOps, p: &Pal) -> El {
     extensions_page_frame(
         p,
         ops.switcher(p),
-        tabs(p, ops, tab),
+        row().w_full().gap(8.0).center_y().child(tabs(p, ops, tab)).children(
+            (cfg!(not(target_arch = "wasm32")) && tab != ExtensionsTab::Skills).then(|| ops.wire_import_catalog(
+                widgets::button("Import catalog", ButtonVariant::GhostMuted).control_size(ControlSize::Regular)
+            ).build(&kit(p)))
+        ),
         tab_id,
         link,
         content,

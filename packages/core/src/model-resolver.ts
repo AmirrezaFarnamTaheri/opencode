@@ -1,3 +1,4 @@
+import * as Pools from "./account-pools.js"
 export * as ModelResolver from "./model-resolver.js"
 
 import { makeLocationNode } from "@opencode/util/effect/app-node"
@@ -593,6 +594,34 @@ export const layer = Layer.effect(
       loadPackage: (specifier) => Provider.loadPackage(specifier, npm),
       loadAISDK: (model) => aisdk.model(model),
     }
+    const rotate = Pools.rotation()
+    const selectConnection = Effect.fnUntraced(function* (id: Integration.ID) {
+      const key = "provider:" + id
+      const raw = yield* Pools.Config
+      const ids = yield* Effect.try({
+        try: () => Pools.members(raw, key),
+        catch: () => new Integration.AuthorizationError({ cause: new Error("Invalid OPENCODE_ACCOUNT_POOLS") }),
+      })
+      if (!ids) return yield* integrations.connection.active(id)
+      if (id === "github-copilot")
+        return yield* new Integration.AuthorizationError({
+          cause: new Error("Copilot account pooling requires credential-specific endpoints."),
+        })
+      const info = yield* integrations.get(id)
+      const selected = rotate(key, ids, (value) =>
+        info?.connections.find(
+          (item) =>
+            item.type === "credential" &&
+            item.id === value &&
+            item.method !== "external" &&
+            !item.status &&
+            !item.experimental?.identity,
+        ),
+      )
+      if (!selected)
+        return yield* new Integration.AuthorizationError({ cause: new Error("No available account in " + key) })
+      return selected
+    })
     const prepare = Effect.fn("ModelResolver.prepare")(function* (selected: Info, variant?: VariantID) {
       const provider = yield* providers.get(selected.providerID)
       // Read on every resolve, not when config loads, so each request carries the identity's current token.
@@ -603,9 +632,13 @@ export const layer = Layer.effect(
       const token = named === undefined ? undefined : yield* authorized(identities.token(named))
       const connection =
         token === undefined
-          ? yield* integrations.connection.active(provider?.integrationID ?? Integration.ID.make(selected.providerID))
+          ? yield* selectConnection(provider?.integrationID ?? Integration.ID.make(selected.providerID))
           : undefined
       const credential = connection ? yield* integrations.connection.resolve(connection) : undefined
+      if (connection && !credential)
+        return yield* new Integration.AuthorizationError({
+          cause: new Error("The selected account is no longer available. Select another account before retrying."),
+        })
       const selectedVariant = yield* withVariant(selected, variant)
       const headers = yield* authorized(identities.headers(selectedVariant.headers))
       const defaults = inheritedSettings(provider, selectedVariant.package)

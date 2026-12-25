@@ -304,6 +304,56 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    require("./review.js")(ctx);
+    require("./orchestrator.js")(ctx);
+    require("./permissions.js")(ctx);
+
+    async function browseMarketplace() {
+            const directory = Servers.Endpoint()?.sameMachine === true ? Sessions.Routed()?.directory : undefined;
+            const Dialog = ctx.GetService("Dialog");
+            const Process = ctx.GetService("Process");
+            const file = await Dialog.PromptAsync({
+                title: "Open marketplace catalog",
+                placeholder: "Absolute path to catalog JSON or Hermes YAML",
+            });
+            if (!file?.trim()) return null;
+            const run = (action) => Process.RunAsync({
+                program: "opencode",
+                cwd: directory,
+                args: ["marketplace", action[0], ...action.slice(1), ...(directory ? ["--directory", directory] : ["--global"]), file.trim()],
+                timeout: 120,
+            });
+            try {
+                const catalog = await run(["--review"]);
+                if (!catalog.ok) throw new Error("Could not read the catalog. Check the file and OpenCode CLI version.");
+                const items = JSON.parse(catalog.stdout);
+                if (!items.length) throw new Error("The catalog has no connectors or plugins.");
+                const id = await Dialog.SelectAsync({
+                    title: "MCP and plugin marketplace",
+                    placeholder: "Search connectors and plugins",
+                    options: items.map((item) => ({ label: item.label + (item.collision ? " (already installed)" : ""), value: item.id })),
+                });
+                const selected = items.find((item) => item.id === id);
+                if (!selected) return null;
+                if (selected.collision) throw new Error("This connector already exists. Review it in Extensions.");
+                const scope = selected.label.startsWith("Plugin · ") ? "OpenCode plugin configuration" : directory || "Global OpenCode configuration";
+                if (!await Dialog.ConfirmAsync({ title: "Trust and install " + selected.label, body: (selected.description ? selected.description + "\n" : "") + selected.detail + "\n\n" + scope })) return null;
+                const result = await run(["--install", selected.id]);
+                if (!result.ok) throw new Error("Installation failed. Check the catalog entry and project configuration.");
+                await Dialog.AlertAsync({ title: "Installed", body: selected.label });
+            } catch (error) {
+                await Dialog.AlertAsync({ title: "Marketplace", body: String(error.message || error) });
+            }
+            return null;
+    }
+
+    ctx.AddCommand({
+        id: "marketplace",
+        title: "Import MCP and plugin catalog",
+        section: "general",
+        run: browseMarketplace,
+    });
+
     // The popover: the Extensions card. Each row shows its list beside the card (`list`).
     ctx.AddPopover({
         id: "main",
@@ -332,6 +382,17 @@ module.exports = plugin.defineWindow((ctx) => {
                         side: "left",
                     })
                 );
+            }
+            if (Servers.Endpoint()?.key === "local") {
+                rows.push(ui.button({
+                    key: "details-review",
+                    text: "Review session and evidence",
+                    variant: "ghost",
+                    onPress: () => {
+                        Popover.Close();
+                        Commands.Run("details.review");
+                    },
+                }));
             }
             // The session's automations, after the server's lists; hidden while it has none.
             const scheduled = getAutomations().read(env, session.id);

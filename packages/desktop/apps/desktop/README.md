@@ -5,6 +5,27 @@
 - `apps/desktop/scripts/dev.sh` builds (dev profile with optimized dependencies; `--release` for release), installs `~/Applications/OpenCode (Rune).app`, and relaunches it with `--live` when the binary changes.
 - `cargo run -p opencode-desktop -- --fixture apps/desktop/assets/fixture.json --scene session` runs offline against the bundled fixture.
 
+## Ghostty on Windows x64
+
+If Zig reports `LibCStdLibHeaderNotFound` with Visual Studio Build Tools and
+the Windows SDK installed, start an x64 Visual Studio developer shell. On
+machines whose Build Tools installation lacks the metadata Zig searches, its
+legacy discovery path can point directly at the installed headers and libraries.
+Run the helper from `packages/desktop` in the developer shell.
+
+```powershell
+pwsh -File scripts/build-windows-x64.ps1
+```
+
+The helper temporarily points Zig at the installed MSVC toolchain and removes
+the junctions on exit. Ghostty's standalone C translator uses native discovery
+even when Zig's compiler is configured with `ZIG_LIBC`.
+
+If a Windows accessibility client triggers the pinned Rune revision's
+`walk_cached sticky_nodes` debug assertion in the Export menu, pass
+`-RuneAccessibilityWorkaround` to the helper. This uses release assertion
+behavior for `rune-runtime-a11y` only. The underlying Rune issue remains open.
+
 ## Shared parts
 
 Use these; don't draw your own. When one lacks what you need, extend it in its module (and its story), never a local copy beside your feature.

@@ -193,6 +193,14 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         Spec.make("list", {
           description: "list integrations and credentials",
           params: {
+            health: Flag.Boolean("health").pipe(
+              Flag.withDescription("Report active connections, authentication issues and workspace allowance as JSON"),
+              Flag.withDefault(false),
+            ),
+            sanitize: Flag.Boolean("sanitize").pipe(
+              Flag.withDescription("Show anonymous connection diagnostics and omit workspace identifiers"),
+              Flag.withDefault(false),
+            ),
             format: Flag.Literals("format", ["default", "json"]).pipe(
               Flag.withDescription("Output format"),
               Flag.withDefault("default"),
@@ -226,8 +234,12 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           },
         }),
         Spec.make("import", {
-          description: "import credentials exported by auth export",
+          description: "import credentials or a list of provider keys",
           params: {
+            keysFor: Flag.String("keys-for").pipe(
+              Flag.withDescription("Read comma or newline separated API keys for one integration from stdin or a file"),
+              Flag.optional,
+            ),
             file: Argument.String("file").pipe(
               Argument.withDescription("JSON file to import (reads stdin when omitted)"),
               Argument.optional,
@@ -254,6 +266,42 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       hidden: true,
       globalFlags: ServerFlags,
       params: LoginParams,
+    }),
+    Spec.make("readiness", {
+      globalFlags: ServerFlags,
+      description: "Report MCP status, installed skills and scheduled work in this directory",
+      params: {
+        sanitize: Flag.Boolean("sanitize").pipe(
+          Flag.withDescription("Omit names and identifiers"),
+          Flag.withDefault(false),
+        ),
+        directory: Flag.String("directory").pipe(Flag.optional),
+        runRoutine: Flag.String("run-routine").pipe(
+          Flag.withDescription("Run one active automation now by ID"),
+          Flag.optional,
+        ),
+      },
+    }),
+    Spec.make("evidence", {
+      description: "Bind a local evidence artifact to its content and verify it offline",
+      params: {
+        file: Argument.String("file"),
+        expect: Flag.String("expect").pipe(Flag.optional),
+        snapshot: Flag.String("snapshot").pipe(Flag.optional),
+        source: Flag.String("source").pipe(Flag.optional),
+        verify: Flag.Boolean("verify").pipe(Flag.withDefault(false)),
+      },
+    }),
+    Spec.make("marketplace", {
+      description: "Browse a local MCP and plugin catalog or import another agent's MCP configuration",
+      params: {
+        file: Argument.String("file"),
+        review: Flag.Boolean("review").pipe(Flag.withDefault(false)),
+        directory: Flag.String("directory").pipe(Flag.optional),
+        global: Flag.Boolean("global").pipe(Flag.withDefault(false)),
+        install: Flag.String("install").pipe(Flag.optional),
+        list: Flag.Boolean("list").pipe(Flag.withDefault(false)),
+      },
     }),
     Spec.make("mcp", {
       description: "Manage MCP (Model Context Protocol) servers",
@@ -306,6 +354,20 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           description: "List plugins",
           globalFlags: ServerFlags,
           params: {
+            favorite: Flag.String("favorite").pipe(
+              Flag.withDescription("Pin a plugin ID or package target"),
+              Flag.optional,
+            ),
+            hide: Flag.String("hide").pipe(
+              Flag.withDescription("Hide a plugin from the list without disabling it"),
+              Flag.optional,
+            ),
+            reset: Flag.String("reset").pipe(
+              Flag.withDescription("Restore the default listing for a plugin"),
+              Flag.optional,
+            ),
+            showHidden: Flag.Boolean("show-hidden").pipe(Flag.withDefault(false)),
+            favoritesOnly: Flag.Boolean("favorites-only").pipe(Flag.withDefault(false)),
             builtin: Flag.Boolean("builtin").pipe(
               Flag.withDescription("Include built-in server plugins"),
               Flag.withDefault(false),
@@ -349,6 +411,39 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
     Spec.make("models", {
       description: "List all available models",
       globalFlags: ServerFlags,
+    }),
+    Spec.make("skill-review", {
+      description: "Review, update or restore an installed user SKILL.md",
+      params: {
+        name: Argument.String("name"),
+        package: Flag.Boolean("package").pipe(Flag.withDefault(false)),
+        from: Flag.String("from").pipe(Flag.withDescription("Path to proposed SKILL.md"), Flag.optional),
+        rollback: Flag.String("rollback").pipe(Flag.withDescription("Saved revision to restore"), Flag.optional),
+        approve: Flag.String("approve").pipe(Flag.withDescription("Apply this exact reviewed change"), Flag.optional),
+      },
+    }),
+    Spec.make("dependency-map", {
+      description: "Map local Python, JS and TS imports without executing the project",
+      params: { entry: Argument.String("entry") },
+    }),
+    Spec.make("project-notes", {
+      description: "List, edit, share or withdraw local project notes",
+      params: {
+        directory: Flag.String("directory").pipe(Flag.withDescription("Worktree root directory"), Flag.optional),
+        title: Flag.String("title").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
+        text: Flag.String("text").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
+        share: Flag.Boolean("share").pipe(Flag.withDefault(false)),
+        recall: Flag.Boolean("recall").pipe(
+          Flag.withDescription("Preview eligible shared notes and their local source"),
+          Flag.withDefault(false),
+        ),
+        unshare: Flag.Boolean("unshare").pipe(Flag.withDefault(false)),
+        forget: Flag.Boolean("forget").pipe(Flag.withDefault(false)),
+        days: Flag.Int("days").pipe(
+          Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 }))),
+          Flag.optional,
+        ),
+      },
     }),
     Spec.make("stats", {
       description: "Show shareable usage statistics",
@@ -421,6 +516,32 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
       params: {
+        directory: Flag.String("directory").pipe(Flag.optional),
+        workflowSteps: Flag.String("workflow-steps").pipe(Flag.optional),
+        expectHead: Flag.String("expect-head").pipe(
+          Flag.withDescription("Require this full Git commit in the current local checkout"),
+          Flag.optional,
+        ),
+        expectDirectory: Flag.String("expect-directory").pipe(
+          Flag.withDescription("Abort if the resolved session is in another directory"),
+          Flag.optional,
+        ),
+        workflow: Flag.String("workflow").pipe(
+          Flag.withDescription("Read ordered prompts from a JSON array"),
+          Flag.optional,
+        ),
+        recoverWorkflow: Flag.String("recover-workflow").pipe(
+          Flag.withDescription("Retry the first unconfirmed step from a prior workflow receipt digest"),
+          Flag.optional,
+        ),
+        approveWorkflow: Flag.String("approve-workflow").pipe(
+          Flag.withDescription("Run the reviewed workflow once with its preview digest"),
+          Flag.optional,
+        ),
+        preview: Flag.Boolean("preview").pipe(
+          Flag.withDescription("Show the requested route and scope without creating a session or submitting a prompt"),
+          Flag.withDefault(false),
+        ),
         message: Argument.String("message").pipe(
           Argument.withDescription("Message to send"),
           Argument.variadic({ min: 0 }),
@@ -494,12 +615,42 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
             sessionID: Argument.String("sessionID").pipe(Argument.withDescription("Session ID to delete")),
           },
         }),
+        Spec.make("inspect", {
+          description: "Inspect delegated sessions, active work, pending approvals, inbox and context pressure",
+          params: {
+            sessionID: Argument.String("sessionID"),
+            retries: Flag.Boolean("retries").pipe(
+              Flag.withDescription("Include the most recent recorded retry for each session"),
+              Flag.withDefault(false),
+            ),
+            compactIfNeeded: Flag.Boolean("compact-if-needed").pipe(
+              Flag.withDescription("Request compaction of an idle root at its context trigger (may incur model costs)"),
+              Flag.withDefault(false),
+            ),
+            sanitize: Flag.Boolean("sanitize").pipe(
+              Flag.withDescription("Omit session identifiers"),
+              Flag.withDefault(false),
+            ),
+          },
+        }),
         Spec.make("export", {
           description: "Export session data as JSON",
           params: {
             session: Argument.String("session").pipe(
               Argument.withDescription("Session ID to export"),
               Argument.optional,
+            ),
+            requireTool: Flag.String("require-tool").pipe(
+              Flag.withDescription("Exit unsuccessfully unless the last recorded call of this tool completed"),
+              Flag.optional,
+            ),
+            compare: Flag.String("compare").pipe(
+              Flag.withDescription("Compare the session receipt with a baseline session ID"),
+              Flag.optional,
+            ),
+            receipt: Flag.Boolean("receipt").pipe(
+              Flag.withDescription("Summarize model routes, changes, costs and tool outcomes without transcript text"),
+              Flag.withDefault(false),
             ),
             sanitize: Flag.Boolean("sanitize").pipe(
               Flag.withDescription("Redact sensitive transcript and file data"),

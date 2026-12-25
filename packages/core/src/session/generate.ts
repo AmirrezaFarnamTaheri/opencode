@@ -1,3 +1,4 @@
+import * as Budget from "./budget.js"
 export * as SessionGenerate from "./generate.js"
 
 import type { FileSystem } from "../filesystem.js"
@@ -118,7 +119,12 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
       providerID: model.ref.providerID,
       modelID: model.ref.id,
     })
-    const response = yield* llm.generate(prepared.request, prepared.options).pipe(ModelRetry.retry)
+    const response = yield* Budget.withReservation(
+      database.db,
+      session.id,
+      llm.generate(prepared.request, prepared.options),
+      Effect.fail(new AIError({ reason: new AIError.InvalidRequest({ message: Budget.failure.message }) })),
+    ).pipe(ModelRetry.retry)
     const usage = SessionUsage.record(response.usage, model.cost)
     yield* bus.publish(SessionEvent.UsageRecorded, { sessionID: session.id, source: "generate", ...usage })
     return { text: Message.text(response.message), ...usage }

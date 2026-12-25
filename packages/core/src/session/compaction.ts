@@ -1,3 +1,4 @@
+import * as Budget from "./budget.js"
 export * as SessionCompaction from "./compaction.js"
 
 import {
@@ -528,6 +529,13 @@ export const layer = Layer.effect(
 
       // Hooks saw the request without the summary prompt, so it is appended here. A reply that ignores the
       // template gets one reminder before it counts as a failure.
+      const sendRequest = (request: LLMRequest) =>
+        Budget.withReservation(
+          db,
+          context.session.id,
+          stream(context, request, prepared, background),
+          Effect.fail<Failure>({ error: Budget.failure }),
+        )
       const send = (request: LLMRequest, size?: Estimate) =>
         Effect.gen(function* () {
           const prompted = fitOutput(
@@ -535,7 +543,7 @@ export const layer = Layer.effect(
             context.model.limit,
             size && { ...size, estimated: size.estimated + Token.estimate(prompt) },
           )
-          const reply = yield* stream(context, prompted, prepared, background)
+          const reply = yield* sendRequest(prompted)
           if (filled(reply.text)) return reply
 
           const nudged = fitOutput(
@@ -543,7 +551,7 @@ export const layer = Layer.effect(
             context.model.limit,
             size && { ...size, estimated: size.estimated + Token.estimate(prompt) + Token.estimate(NUDGE) },
           )
-          const retry = yield* stream(context, nudged, prepared, background)
+          const retry = yield* sendRequest(nudged)
           if (filled(retry.text)) return retry
           return yield* Effect.fail<Failure>({
             error: {
@@ -616,7 +624,7 @@ export const layer = Layer.effect(
           }),
         )
 
-      const send = (request: LLMRequest) => {
+      const dispatch = (request: LLMRequest) => {
         if (ai.canCompact(request, { mechanism: "trigger" })) {
           return Effect.gen(function* () {
             const history = yield* SessionHistory.load(db, context.session.id, "local").pipe(Effect.orDie)
@@ -635,7 +643,16 @@ export const layer = Layer.effect(
         return unsupported(`Native compaction is not supported for ${request.model.provider}/${request.model.api.name}`)
       }
 
-      return yield* deliver(trigger, prepared, budget, send)
+      return yield* deliver(trigger, prepared, budget, (request) =>
+        Budget.withReservation(
+          db,
+          context.session.id,
+          Effect.gen(function* () {
+            return yield* dispatch(request)
+          }),
+          Effect.fail<Failure>({ error: Budget.failure }),
+        ),
+      )
     })
 
     /**
@@ -889,7 +906,8 @@ export const layer = Layer.effect(
      * The output limit leaves room for `budget`, the most `deliver` sends. The request prepared here can be larger
      * when the conversation overshot the threshold, and is only shrunk to fit after hooks have seen it, so sizing the
      * output to it would leave next to no room. A prompt the estimate undersells is rejected and shrunk like any
-     * other.
+     * other. A buffer under `RESERVE_MIN` still leaves `RESERVE_MIN` for the summary, as `calculateCeiling` does by
+     * default, so a small buffer does not become the summary's output limit.
      */
     const prepare = (
       context: SessionContext.Loaded,
@@ -906,7 +924,7 @@ export const layer = Layer.effect(
         system: base.system,
         messages: base.messages,
         webSocket,
-        inputTokens: { measured: budget, estimated: 0 },
+        inputTokens: { measured: Math.min(budget, summaryRoom(context.model.limit)), estimated: 0 },
       })
     }
 

@@ -1,3 +1,4 @@
+import * as Budget from "@opencode/core/session/budget"
 import { TestAI } from "@opencode/ai/testing"
 import { beforeEach, expect } from "bun:test"
 import { ai, AI, AIError, StreamEvent, Message, SystemPart, type LLMRequest } from "@opencode/ai/effect"
@@ -194,6 +195,18 @@ const enableTitleAgent = Effect.gen(function* () {
     })
   })
 })
+
+it.effect("skips title dispatch at the shared budget", () =>
+  Effect.gen(function* () {
+    yield* enableTitleAgent
+    const id = Session.ID.make("ses_budget_title")
+    yield* insertSession(id)
+    yield* prompt(id, "Test title")
+    const title = yield* SessionTitle.Service
+    yield* title.generate(id).pipe(Effect.provideService(Budget.Limit, 0))
+    expect(requests).toHaveLength(0)
+  }),
+)
 
 it.effect("generates a title from the sole user message and renames the session", () =>
   Effect.gen(function* () {

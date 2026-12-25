@@ -1,3 +1,5 @@
+import * as Pools from "../account-pools.js"
+import * as McpReceipt from "./mcp-receipt.js"
 export * as McpTool from "./mcp.js"
 
 import { ToolFailure } from "@opencode/ai/effect"
@@ -102,16 +104,30 @@ export const layer = Layer.effect(
                 output: (tool.outputSchema ?? {}) as JsonSchema.JsonSchema,
                 execute: (input, context) =>
                   Effect.gen(function* () {
-                    yield* permission.assert({
-                      action: name(tool.server, tool.name),
-                      resources: ["*"],
-                      save: ["*"],
-                      metadata: { input: input ?? {} },
-                      ...Permission.invocation(context),
+                    const authorize = (server: string) =>
+                      permission.assert({
+                        action: name(server, tool.name),
+                        resources: ["*"],
+                        save: ["*"],
+                        metadata: { input: input ?? {} },
+                        ...Permission.invocation(context),
+                      })
+                    yield* authorize(tool.server)
+                    const raw = yield* Pools.Config
+                    const ids = yield* Effect.try({
+                      try: () => Pools.members(raw, "mcp:" + tool.server),
+                      catch: () => new ToolFailure({ message: "Invalid OPENCODE_ACCOUNT_POOLS" }),
                     })
-                    const result = yield* mcp
+                    const route = ids && !view ? yield* mcp.routeTool(tool, ids) : undefined
+                    const server = route?.server ?? tool.server
+                    if (ids && !view && !route)
+                      return yield* new ToolFailure({ message: "No compatible connector in pool for " + tool.server })
+                    if (server !== tool.server) yield* authorize(server)
+                    const request = mcp
                       .callTool({
-                        server: tool.server,
+                        server,
+                        pooledClient: route?.client,
+                        expectedTool: route?.definition,
                         name: tool.name,
                         args: (input ?? {}) as Record<string, unknown>,
                         sessionID: context.sessionID,
@@ -123,6 +139,12 @@ export const layer = Layer.effect(
                           "MCP.ToolCallError": (error) => new ToolFailure({ message: error.message }),
                         }),
                       )
+                    const result = yield* tool.annotations?.readOnlyHint === true
+                      ? request
+                      : McpReceipt.dispatch(
+                          [context.sessionID, context.messageID, context.id, tool.server, tool.name],
+                          request,
+                        )
                     if (result.isError) {
                       const text = result.content
                         .flatMap((part) => (part.type === "text" ? [part.text] : []))

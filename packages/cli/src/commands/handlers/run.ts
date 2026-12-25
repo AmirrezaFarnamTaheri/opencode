@@ -6,6 +6,11 @@ import { ServerConnection } from "../../services/server-connection"
 export default Runtime.handler(Commands.commands.run, (input) =>
   Effect.gen(function* () {
     const { reportRunError, runNonInteractive } = yield* Effect.promise(() => import("../../run/run"))
+    const directory = Option.getOrUndefined(input.directory)
+    if (directory !== undefined) {
+      const result = yield* Effect.try(() => process.chdir(directory)).pipe(Effect.result)
+      if (result._tag === "Failure") return reportRunError(input, "Cannot open the selected project directory")
+    }
     // A one-off run uses the background service when it is already up, but never leaves a new one running.
     const server = yield* ServerConnection.resolve({ autostart: false }).pipe(
       Effect.tapError((error) => Effect.logError("run could not resolve its server", { cause: error })),
@@ -20,6 +25,13 @@ export default Runtime.handler(Commands.commands.run, (input) =>
         {
           server,
           message: [...input.message],
+          preview: input.preview,
+          expectHead: Option.getOrUndefined(input.expectHead),
+          expectDirectory: Option.getOrUndefined(input.expectDirectory),
+          workflowSteps: Option.getOrUndefined(input.workflowSteps),
+          workflow: Option.getOrUndefined(input.workflow),
+          recoverWorkflow: Option.getOrUndefined(input.recoverWorkflow),
+          approveWorkflow: Option.getOrUndefined(input.approveWorkflow),
           continue: input.continue,
           session: Option.getOrUndefined(input.session),
           fork: input.fork,

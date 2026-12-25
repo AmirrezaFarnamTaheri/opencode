@@ -15,6 +15,7 @@ import {
   FiberSet,
   Latch,
   Layer,
+  Schedule,
   Schema,
   Scope,
   Semaphore,
@@ -57,7 +58,6 @@ export interface Interface {
    */
   readonly connection: (input: Input) => McpConnection.Connection
   /** Prunes expired saved tool listings once for this pool. */
-  readonly maintenance: Effect.Effect<void>
   /** Serializes unshared remote endpoint handshakes across Locations on the same host. */
   readonly endpointLoads: KeyedMutex.KeyedMutex<string>
 }
@@ -188,7 +188,7 @@ export const layer = Layer.effect(
     const host = hostCapability.available ? Environment.local(spawner) : Environment.bare(spawner)
     const fetch = yield* FetchHttpClient.Fetch
     const database = yield* Database.Service
-    const maintenance = yield* Effect.cached(McpResilience.prune(database))
+    yield* McpResilience.prune(database).pipe(Effect.repeat(Schedule.spaced("1 hour")), Effect.forkIn(scope))
     const slots = new Map<string, Slot>()
     const endpointLoads = KeyedMutex.makeUnsafe<string>()
     // Keys whose server refused the pooled handshake or negotiated legacy. Kept for the life of the process.
@@ -480,7 +480,7 @@ export const layer = Layer.effect(
       }
     }
 
-    return Service.of({ connection, endpointLoads, maintenance })
+    return Service.of({ connection, endpointLoads })
   }),
 )
 

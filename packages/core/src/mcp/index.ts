@@ -1,3 +1,4 @@
+import * as Pools from "../account-pools.js"
 export * as Mcp from "./index.js"
 
 import type { ConfigIdentity } from "@opencode/schema/config/identity"
@@ -227,11 +228,17 @@ export interface Interface extends State.Transformable<Editor> {
    * window ends. Servers past their window never wait.
    */
   readonly awaitStartup: () => Effect.Effect<void>
+  readonly routeTool: (
+    tool: Tool,
+    ids: string[],
+  ) => Effect.Effect<{ server: ServerName; client: McpClient.Connection; definition: McpClient.Tool } | undefined>
   readonly callTool: (input: {
     readonly server: ServerName | string
     readonly name: string
     readonly args?: Record<string, unknown>
     readonly sessionID?: Session.ID
+    readonly pooledClient?: McpClient.Connection
+    readonly expectedTool?: McpClient.Tool
   }) => Effect.Effect<ToolResult, NotFoundError | ToolCallError>
   readonly instructions: () => Effect.Effect<ServerInstructions[]>
   readonly prompts: () => Effect.Effect<Prompt[]>
@@ -466,8 +473,8 @@ export const layer = (options?: Options) =>
       // connections closing with the Location publish nothing. Clients re-fetch on MCP events, which
       // would boot the Location straight back up.
       const callbacks = yield* FiberSet.makeRuntime<never, void, never>()
-      fork(pool.maintenance)
 
+      const rotate = Pools.rotation()
       const entries = new Map<ServerName, ServerEntry>()
       const attached = new Map<ServerName, AttachedEntry[]>()
       // Serializes lifecycle operations per server. Anything taking this lock from a connection
@@ -1433,10 +1440,37 @@ export const layer = (options?: Options) =>
             { concurrency: "unbounded", discard: true },
           )
         }),
+        routeTool: (tool, ids) =>
+          Effect.sync(() => {
+            const primary = entries.get(tool.server)?.config
+            if (primary?.type !== "remote" || attached.has(tool.server)) return
+            const { server, codemode, ...definition } = tool
+            return rotate(server, ids, (id) => {
+              const name = ServerName.make(id)
+              const entry = entries.get(name)
+              if (
+                !entry?.connection.client ||
+                attached.has(name) ||
+                entry.config.type !== "remote" ||
+                entry.config.disabled ||
+                entry.config.url !== primary.url
+              )
+                return
+              const candidate = entry.connection.tools?.find((item) => item.name === tool.name)
+              return candidate && isDeepStrictEqual(candidate, definition)
+                ? { server: name, client: entry.connection.client, definition: candidate }
+                : undefined
+            })
+          }),
         callTool: Effect.fn("MCP.callTool")(function* (input) {
           const server = ServerName.make(input.server)
           const call = (connection: McpClient.Connection) =>
-            connection.callTool({ name: input.name, args: input.args, sessionID: input.sessionID })
+            connection.callTool({
+              name: input.name,
+              args: input.args,
+              sessionID: input.sessionID,
+              expectedTool: input.expectedTool,
+            })
           // A lost reply is final: the call had been sent and may have run, so it is not sent again.
           const failed = (owner: string) =>
             Effect.mapError((error: Error) =>
@@ -1453,6 +1487,16 @@ export const layer = (options?: Options) =>
             )
           // An attached client owns the tools it lists, even when a configured server shares its name, and
           // owns its name outright when no configured server has it.
+          if (input.pooledClient) {
+            const entry = entries.get(server)
+            if (attached.has(server) || !entry || entry.connection.client !== input.pooledClient)
+              return yield* new ToolCallError({
+                server,
+                tool: input.name,
+                message: "Pooled connector changed before dispatch",
+              })
+            return yield* entry.connection.recovering(input.pooledClient, call, false).pipe(failed("server"))
+          }
           const client = attached.get(server)?.at(-1)
           if (client && (client.tools.some((tool) => tool.name === input.name) || !entries.has(server)))
             return yield* call(client.client).pipe(failed("client"))
