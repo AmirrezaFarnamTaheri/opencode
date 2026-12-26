@@ -1,3 +1,4 @@
+import * as Routing from "@opencode/util/account-routing"
 import * as Pools from "./account-pools.js"
 export * as ModelResolver from "./model-resolver.js"
 
@@ -598,26 +599,38 @@ export const layer = Layer.effect(
     const selectConnection = Effect.fnUntraced(function* (id: Integration.ID) {
       const key = "provider:" + id
       const raw = yield* Pools.Config
-      const ids = yield* Effect.try({
+      const configured = yield* Effect.try({
         try: () => Pools.members(raw, key),
         catch: () => new Integration.AuthorizationError({ cause: new Error("Invalid OPENCODE_ACCOUNT_POOLS") }),
       })
-      if (!ids) return yield* integrations.connection.active(id)
+      const settings = yield* Effect.tryPromise({
+        try: () => Routing.policy(key),
+        catch: (cause) => new Integration.AuthorizationError({ cause }),
+      })
+      if (!configured && settings.strategy === "default") {
+        const active = yield* integrations.connection.active(id)
+        if (active?.type === "credential" && settings.off.includes(active.id))
+          return yield* new Integration.AuthorizationError({
+            cause: new Error("Default account disabled. Select another account or enable balancing."),
+          })
+        return active
+      }
       if (id === "github-copilot")
         return yield* new Integration.AuthorizationError({
           cause: new Error("Copilot account pooling requires credential-specific endpoints."),
         })
       const info = yield* integrations.get(id)
-      const selected = rotate(key, ids, (value) =>
-        info?.connections.find(
-          (item) =>
-            item.type === "credential" &&
-            item.id === value &&
-            item.method !== "external" &&
-            !item.status &&
-            !item.experimental?.identity,
+      const candidates = new Map(
+        info?.connections.flatMap((c) =>
+          c.type === "credential" && !c.status && c.method !== "external" && !c.experimental?.identity
+            ? [[String(c.id), c] as const]
+            : [],
         ),
       )
+      const allowed = configured?.filter((value) => candidates.has(value)) ?? [...candidates.keys()]
+      const ids = Routing.available(allowed, settings)
+      const selected =
+        settings.strategy === "priority" ? candidates.get(ids[0]) : rotate(key, ids, (value) => candidates.get(value))
       if (!selected)
         return yield* new Integration.AuthorizationError({ cause: new Error("No available account in " + key) })
       return selected

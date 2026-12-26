@@ -22,12 +22,13 @@ it.effect("only recalls shared notes for this worktree and withdraws them at exp
     expect((yield* readInitial(source)).text).toBe("")
     yield* write([
       { directory, title: "Runtime", text: "Use Bun 1.4", shared: true, expiresAt: now + 1000 },
+      { directory, title: "Runtime", text: "Use Bun 1.4", shared: true, expiresAt: now + 1000 },
       { directory, title: "Private", text: "Private content", shared: false },
       { directory: path.resolve("other"), title: "Other", text: "Other worktree", shared: true },
     ])
     const active = yield* readInitial(source)
     expect(active.text).toContain(file)
-    expect(active.text).toContain("Use Bun 1.4")
+    expect(active.text.split("Use Bun 1.4")).toHaveLength(2)
     expect(active.text).not.toContain("Private content")
     expect(active.text).not.toContain("Other worktree")
 

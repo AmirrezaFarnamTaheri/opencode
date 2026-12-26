@@ -1,5 +1,6 @@
 export * as SessionStep from "./step.js"
 
+import { usage as accountUsage } from "@opencode/util/account-routing"
 import { AI, AIError, type LLMRequest, type ToolCall } from "@opencode/ai/effect"
 import type { Agent } from "@opencode/schema/agent"
 import { Cause, Clock, Context, Data, Deferred, Effect, Exit, Fiber, Option, Stream } from "effect"
@@ -308,6 +309,13 @@ export const make = Effect.gen(function* () {
           // Settle the assistant and its tools with that defect before the cause leaves the step.
           (streamDefect !== undefined && recorded.outputStarted ? toSessionError(streamDefect) : undefined)
         const tokens = recorded.finish?.usage
+        if (input.model.credentialID)
+          accountUsage.record(
+            input.model.credentialID,
+            (tokens?.inputTokens ?? 0) + (tokens?.outputTokens ?? 0),
+            !!llmError || !!llmFailure,
+            llmFailure?.reason._tag === "RateLimit" ? (llmFailure.reason.retryAfterMs ?? 60000) : undefined,
+          )
         yield* Effect.annotateCurrentSpan({
           ...(firstOutputAt === undefined ? {} : { "opencode.llm.first_output_ms": firstOutputAt - started }),
           ...(recorded.finish === undefined ? {} : { "gen_ai.response.finish_reasons": [recorded.finish.finish] }),

@@ -16,6 +16,11 @@ export default Runtime.handler(
     const title = Option.getOrUndefined(input.title)
     const text = Option.getOrUndefined(input.text)
     const days = Option.getOrUndefined(input.days)
+    const terms = Option.getOrElse(input.query, () => "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (terms.length && !input.recall) return yield* Effect.fail(new Error("Search requires --recall"))
     const actions = [text !== undefined, input.share, input.unshare, input.forget].filter(Boolean).length
     if (input.recall && actions) return yield* Effect.fail(new Error("Recall is read-only"))
     if (actions > 1 || (actions === 1 && title === undefined) || (days !== undefined && !input.share))
@@ -41,6 +46,7 @@ export default Runtime.handler(
           (note) =>
             matches(note) &&
             note.shared &&
+            terms.every((word) => (note.title + " " + note.text).toLowerCase().includes(word)) &&
             (title === undefined || note.title === title) &&
             (note.expiresAt === undefined || note.expiresAt > now),
         )

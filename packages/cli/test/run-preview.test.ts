@@ -10,6 +10,15 @@ test("run preview reads the parent route without forking or submitting a prompt"
       requests.push(request.method)
       if (url.pathname === "/api/location")
         return Response.json({ directory: "/parent", project: { id: "project", directory: "/parent" } })
+      if (url.pathname === "/api/model/default" && url.searchParams.get("preview") === "true")
+        return Response.json({
+          route: {
+            agent: "plan",
+            agentSource: "session",
+            modelSource: "explicit",
+            model: { providerID: "new", id: "next", variant: "high" },
+          },
+        })
       const session = {
         id: "ses_parent",
         agent: "plan",
@@ -43,7 +52,7 @@ test("run preview reads the parent route without forking or submitting a prompt"
     child.exited,
   ])
   expect(code, error).toBe(0)
-  expect(requests).toEqual(["GET", "GET"])
+  expect(requests).toEqual(["GET", "GET", "GET"])
   expect(JSON.parse(output)).toMatchObject({
     action: "fork",
     directory: "/parent",

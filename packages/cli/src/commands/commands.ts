@@ -193,6 +193,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         Spec.make("list", {
           description: "list integrations and credentials",
           params: {
+            routing: Flag.String("routing").pipe(
+              Flag.withDescription("Set local provider routing JSON (provider, strategy, off)"),
+              Flag.optional,
+            ),
             health: Flag.Boolean("health").pipe(
               Flag.withDescription("Report active connections, authentication issues and workspace allowance as JSON"),
               Flag.withDefault(false),
@@ -433,6 +437,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         title: Flag.String("title").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
         text: Flag.String("text").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
         share: Flag.Boolean("share").pipe(Flag.withDefault(false)),
+        query: Flag.String("query").pipe(
+          Flag.withDescription("Filter recalled notes by words in the title or body"),
+          Flag.optional,
+        ),
         recall: Flag.Boolean("recall").pipe(
           Flag.withDescription("Preview eligible shared notes and their local source"),
           Flag.withDefault(false),

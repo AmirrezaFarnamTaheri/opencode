@@ -138,6 +138,27 @@ describe("search tools", () => {
     }
   }
 
+  it.live("compact searches return workspace paths and omit source previews", () =>
+    withTempDir((tmp) =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          fs.writeFile(path.join(tmp.path, "example.txt"), "needle confidential\nneedle second\n"),
+        )
+        yield* withTools(tmp.path, (registry) =>
+          Effect.gen(function* () {
+            const grep = yield* executeTool(registry, call("grep", { pattern: "needle", filesOnly: true }))
+            const glob = yield* executeTool(registry, call("glob", { pattern: "*.txt", relative: true }))
+            for (const result of [glob, grep]) {
+              expect(result.status).toBe("completed")
+              expect(result.content?.[0]).toMatchObject({ type: "text", text: "example.txt" })
+              expect(result.output).toHaveLength(1)
+              expect(JSON.stringify(result.output)).not.toContain("confidential")
+            }
+          }),
+        )
+      }),
+    ),
+  )
   it.live("bounds omitted glob and grep limits", () =>
     withTempDir((tmp) =>
       Effect.gen(function* () {

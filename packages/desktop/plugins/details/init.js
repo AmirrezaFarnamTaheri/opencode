@@ -304,8 +304,9 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
-    require("./review.js")(ctx);
-    require("./orchestrator.js")(ctx);
+    const reviewSession = require("./review.js")(ctx);
+    require("./accounts.js")(ctx, ui);
+    require("./orchestrator.js")(ctx, reviewSession);
     require("./permissions.js")(ctx);
 
     async function browseMarketplace() {

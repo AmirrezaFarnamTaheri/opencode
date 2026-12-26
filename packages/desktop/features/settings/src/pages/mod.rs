@@ -52,6 +52,7 @@ pub struct State {
     pub models_reveal: models::Reveal,
     /// Per-server cached global agent models and visible subagents (`opencode#69420`).
     pub roles: roles::State,
+    pub selected_models_only: bool,
     /// Active drag-to-toggle paint state on Settings > Models (`opencode#67754`).
     pub models_paint: opencode_ui::model_paint::PaintTracker,
 

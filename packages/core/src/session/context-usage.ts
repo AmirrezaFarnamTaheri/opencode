@@ -967,6 +967,8 @@ export const get = Effect.fn("SessionContextUsage.get")(function* (
     tokens,
     ...(text !== undefined ? { text } : {}),
   }))
+  const lastRetry = yield* latestRetry(db, input.sessionID)
+  const budget = yield* Budget.status(db, input.sessionID)
   const window: SCU.Window = {
     measured: attr.lastStep?.prompt ?? 0,
     ...limits,
@@ -983,8 +985,8 @@ export const get = Effect.fn("SessionContextUsage.get")(function* (
       globalMs: (yield* MaxAge) ?? null,
       actionMs: Object.fromEntries(yield* ActionAges),
     },
-    lastRetry: yield* latestRetry(db, input.sessionID),
-    budget: yield* Budget.status(db, input.sessionID),
+    ...(lastRetry ? { lastRetry } : {}),
+    ...(budget ? { budget } : {}),
     estimatedTotal: attr.estimatedTotal,
     window,
     cache: attr.cache,

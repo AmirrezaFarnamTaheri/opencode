@@ -19,6 +19,8 @@ export function make(environment: Environment.Interface, config: string, directo
       `User-shared project notes from ${file} for ${directory}:`,
       ...notes.map((note) => `- ${note.title}: ${note.text}`),
     ].join("\n")
+  // Reuse the filtered list until the file changes, a note expires or the clock moves back.
+  let cache: { raw: string; from: number; until: number; shared: Array<typeof SharedNote.Type> } | undefined
   return Instructions.make({
     key: Instructions.Key.make("core/project-notes"),
     codec: Schema.toCodecJson(Schema.Array(SharedNote)),
@@ -27,17 +29,27 @@ export function make(environment: Environment.Interface, config: string, directo
       if (Option.isNone(result)) return Instructions.removed
       const { info, bytes } = result.value
       if (info.size > maxBytes || bytes.byteLength > maxBytes) return Instructions.removed
-      const notes = decode(decoder.decode(bytes))
-      if (Option.isNone(notes)) return Instructions.removed
+      const raw = decoder.decode(bytes)
       const now = yield* Clock.currentTimeMillis
-      const shared = notes.value
-        .filter(
-          (note) =>
-            note.shared &&
-            sameDirectory(note.directory, directory) &&
-            (note.expiresAt === undefined || note.expiresAt > now),
-        )
-        .map(({ title, text }) => ({ title, text }))
+      if (cache && cache.raw === raw && now >= cache.from && now < cache.until)
+        return cache.shared.length ? cache.shared : Instructions.removed
+      const notes = decode(raw)
+      if (Option.isNone(notes)) return Instructions.removed
+      const shared: Array<typeof SharedNote.Type> = []
+      let until = Infinity
+      const seen = new Set<string>()
+      for (const note of notes.value) {
+        if (!note.shared || !sameDirectory(note.directory, directory)) continue
+        if (note.expiresAt !== undefined) {
+          if (note.expiresAt <= now) continue
+          until = Math.min(until, note.expiresAt)
+        }
+        const key = JSON.stringify([note.title, note.text])
+        if (seen.has(key)) continue
+        seen.add(key)
+        shared.push({ title: note.title, text: note.text })
+      }
+      cache = { raw, from: now, until, shared }
       return shared.length ? shared : Instructions.removed
     }),
     render: {

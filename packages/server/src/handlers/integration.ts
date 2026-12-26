@@ -1,3 +1,4 @@
+import { usage } from "@opencode/util/account-routing"
 import * as Pools from "@opencode/core/account-pools"
 import { Integration } from "@opencode/core/integration"
 import { Effect } from "effect"
@@ -67,7 +68,14 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
                       ManagedPolicy.decision(current, "integration.connect", integration.id) !== "deny",
                   )
                   .map((integration) => {
-                    if (!pools || isMcp(integration)) return integration
+                    if (isMcp(integration) || (!pools && !integration.connections.length)) return integration
+                    const accountUsage = Object.fromEntries(
+                      integration.connections.flatMap((c) =>
+                        c.type === "credential" ? [[c.id, usage.get(c.id)]] : [],
+                      ),
+                    )
+                    integration = { ...integration, metadata: { ...integration.metadata, accountUsage } }
+                    if (!pools) return integration
                     try {
                       const ids = Pools.members(pools, "provider:" + integration.id)
                       if (!ids) return integration

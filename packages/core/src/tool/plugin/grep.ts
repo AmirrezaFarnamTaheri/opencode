@@ -35,6 +35,9 @@ export const Input = Schema.Struct({
   caseSensitive: FileSystem.GrepInput.fields.caseSensitive.annotate({
     description: "Use case-sensitive matching (default: true).",
   }),
+  filesOnly: Schema.optionalKey(Schema.Boolean).annotate({
+    description: "Return unique paths only, without line previews.",
+  }),
   limit: FileSystem.GrepInput.fields.limit.annotate({
     description: `Maximum number of matching lines to return (default: ${FileSystem.DEFAULT_SEARCH_LIMIT})`,
   }),
@@ -54,7 +57,28 @@ const notice = (shown: number) =>
   `(Results are truncated: showing first ${shown} results. Consider using a more specific path or pattern.)`
 
 // Shows whole matches up to the tool output byte limit, leaving room for the truncation notice.
-const render = (matches: EncodedOutput, truncated: boolean, maxBytes = ToolOutput.MAX_BYTES) => {
+export const render = (
+  matches: EncodedOutput,
+  truncated: boolean,
+  maxBytes = ToolOutput.MAX_BYTES,
+  filesOnly = false,
+) => {
+  if (filesOnly && matches.length) {
+    const paths = new Set<string>()
+    let bytes = 0
+    const suffix = "\n(Partial file list. Narrow the search.)"
+    const available = maxBytes - Buffer.byteLength(suffix)
+    for (const { entry } of matches) {
+      if (paths.has(entry.path)) continue
+      bytes += Buffer.byteLength(entry.path) + 1
+      if (bytes > available) {
+        truncated = true
+        break
+      }
+      paths.add(entry.path)
+    }
+    return { content: [...paths].join("\n") + (truncated ? suffix.slice(0, maxBytes) : ""), truncated }
+  }
   const lines = matches.length === 0 ? ["No matches found"] : [`Found ${matches.length} matches`]
   const budget = maxBytes - Buffer.byteLength(`\n\n${notice(matches.length)}`)
   let bytes = Buffer.byteLength(lines[0]!)
@@ -72,7 +96,10 @@ const render = (matches: EncodedOutput, truncated: boolean, maxBytes = ToolOutpu
   }
   const cut = truncated || shown < matches.length
   if (cut) lines.push("", notice(shown))
-  return { content: lines.join("\n"), truncated: cut }
+  const content = lines.join("\n")
+  if (bytes + Buffer.byteLength("\n\n" + notice(shown)) > maxBytes && Buffer.byteLength(content) > maxBytes)
+    return { content: notice(0).slice(0, maxBytes), truncated: true }
+  return { content, truncated: cut }
 }
 
 /** Format raw search matches into concise model content. */
@@ -131,10 +158,19 @@ export const Plugin = {
                   limit,
                 }),
               )
+              const seen = new Set<string>()
+              const items = input.filesOnly
+                ? result.items.filter((match) => {
+                    if (seen.has(match.entry.path)) return false
+                    seen.add(match.entry.path)
+                    return true
+                  })
+                : result.items
               return {
-                matches: result.items.map((match) =>
+                matches: items.map((match) =>
                   FileSystem.Match.make({
                     ...match,
+                    ...(input.filesOnly ? { text: "", submatches: [] } : {}),
                     entry: FileSystem.Entry.make({
                       ...match.entry,
                       path: RelativePath.make(path.relative(location.directory, path.resolve(cwd, match.entry.path))),
@@ -147,12 +183,15 @@ export const Plugin = {
             }).pipe(
               Effect.map((result) => {
                 const rendered = render(
-                  result.matches.map((match) => ({
-                    ...match,
-                    entry: { ...match.entry, path: path.resolve(location.directory, match.entry.path) },
-                  })),
+                  input.filesOnly
+                    ? result.matches
+                    : result.matches.map((match) => ({
+                        ...match,
+                        entry: { ...match.entry, path: path.resolve(location.directory, match.entry.path) },
+                      })),
                   result.truncated,
                   result.maxBytes,
+                  input.filesOnly,
                 )
                 return {
                   output: result.matches,

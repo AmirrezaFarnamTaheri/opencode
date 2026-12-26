@@ -30,5 +30,8 @@ export const bounded = <A, E, R>(limit: number, search: (limit: number) => Effec
           }),
         ),
     }),
-    Effect.map((items) => ({ items: items.slice(0, limit), truncated: items.length > limit })),
+    Effect.map((items) => ({
+      items: items.length > limit ? items.slice(0, limit) : items,
+      truncated: items.length > limit,
+    })),
   )
